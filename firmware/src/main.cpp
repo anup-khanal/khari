@@ -6,6 +6,16 @@
 extern "C" const uint8_t* st7262_framebuffer(void);
 extern "C" void st7262_refill_stats(uint32_t*, uint32_t*, uint32_t*, uint32_t*);
 extern "C" void st7262_set_preload(bool);
+extern "C" void st7262_flush_stats(uint32_t*, uint32_t*, uint32_t*, uint32_t*);
+
+// Debug: redraw the whole screen (serial 'I', or {"type":"debug","do":"redraw"} from the Mac).
+static void debug_action(const char* what) {
+  if (strcmp(what, "redraw") == 0) {
+    lv_obj_invalidate(lv_screen_active());
+    lv_obj_invalidate(lv_layer_top());
+    Serial.println("debug: redrew the whole screen");
+  }
+}
 
 
 #include <string>
@@ -68,6 +78,8 @@ static void handle(JsonObjectConst doc) {
     ui_set_time(doc["epoch"].as<int64_t>(), doc["offset"] | 0, doc["h24"] | false);
   } else if (strcmp(type, "widget") == 0) {
     ui_set_widget(doc["id"] | "", doc);
+  } else if (strcmp(type, "debug") == 0) {
+    debug_action(doc["do"] | "");
   } else if (strcmp(type, "toast") == 0) {
     ui_toast(doc["text"] | "");
   }
@@ -97,8 +109,18 @@ void loop() {
     } else if (c == 'H') {
       uint32_t fills, slow, skips, max_pct;
       st7262_refill_stats(&fills, &slow, &skips, &max_pct);
+      uint32_t flushes, px, y1, y2;
+      st7262_flush_stats(&flushes, &px, &y1, &y2);
+      Serial.printf("redraws: %lu flushes, %lu pixels, rows %lu-%lu\n", (unsigned long)flushes,
+                    (unsigned long)px, (unsigned long)(flushes ? y1 : 0), (unsigned long)y2);
       Serial.printf("refills: %lu, slow %lu, skipped %lu, slowest %lu%% of the time allowed\n",
                     (unsigned long)fills, (unsigned long)slow, (unsigned long)skips, (unsigned long)max_pct);
+      Serial.printf("up %lus, internal free %u (largest %u), PSRAM free %u (largest %u)\n",
+                    (unsigned long)(millis() / 1000),
+                    heap_caps_get_free_size(MALLOC_CAP_INTERNAL), heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+                    heap_caps_get_free_size(MALLOC_CAP_SPIRAM), heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
+    } else if (c == 'I') {
+      debug_action("redraw");
     } else if (c == 'K' || c == 'k') {
       st7262_set_preload(c == 'K');
       Serial.printf("preload %s\n", c == 'K' ? "on" : "off");

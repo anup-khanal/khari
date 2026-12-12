@@ -70,11 +70,23 @@ static bool IRAM_ATTR st7262_bounce_fill(esp_lcd_panel_handle_t panel, void *bou
 // khari patch: the framebuffer as shown (800x480 RGB565), for screenshots over serial.
 const uint8_t *st7262_framebuffer(void) { return s_fb; }
 
+// How much LVGL redraws: flushes and pixels since the last call.
+static uint32_t s_flushes, s_flush_px, s_flush_y1 = 0xFFFF, s_flush_y2;
+void st7262_flush_stats(uint32_t *flushes, uint32_t *px, uint32_t *y1, uint32_t *y2)
+{
+    *flushes = s_flushes; *px = s_flush_px; *y1 = s_flush_y1; *y2 = s_flush_y2;
+    s_flushes = s_flush_px = s_flush_y2 = 0; s_flush_y1 = 0xFFFF;
+}
+
 // Copy the rendered area into our PSRAM framebuffer.
 static void lv_flush_rgb_sync(lv_display_t *display, const lv_area_t *area, uint8_t *px_map)
 {
     const int32_t w = lv_area_get_width(area);
     const int32_t h = lv_area_get_height(area);
+    s_flushes++;
+    s_flush_px += w * h;
+    if ((uint32_t)area->y1 < s_flush_y1) s_flush_y1 = area->y1;
+    if ((uint32_t)area->y2 > s_flush_y2) s_flush_y2 = area->y2;
     const uint32_t src_stride = lv_draw_buf_width_to_stride(w, lv_display_get_color_format(display));
     for (int32_t y = 0; y < h; y++)
         memcpy(s_fb + ((area->y1 + y) * DISPLAY_WIDTH + area->x1) * 2, px_map + y * src_stride, w * 2);

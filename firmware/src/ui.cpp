@@ -29,8 +29,10 @@ constexpr int kRadius = 24;
 constexpr int kChip = 46;
 
 // Palette (iOS dark mode)
-const lv_color_t kBgTop = lv_color_hex(0x16171D);
-const lv_color_t kBgBottom = lv_color_hex(0x050506);
+// The screen background is one flat, neutral color. A dark gradient looked like faint
+// lines on this panel: in 16-bit color its few steps change red, green and blue at
+// different rows, so they show as tinted bands. 0x101010 is exactly gray in 16-bit color.
+const lv_color_t kBg = lv_color_hex(0x101010);
 const lv_color_t kGlassTop = lv_color_hex(0x26272C);
 const lv_color_t kGlassBottom = lv_color_hex(0x18181B);
 const lv_color_t kGlassPressedTop = lv_color_hex(0x33343A);
@@ -596,9 +598,8 @@ void ui_init(PressHandler on_press, ImageRequestHandler on_image_request) {
   images_set_backdrop(lv_color_to_u32(kGlassTop) & 0xFFFFFF, lv_color_to_u32(kGlassBottom) & 0xFFFFFF, 7, kTileH);
 
   lv_obj_t* scr = lv_screen_active();
-  lv_obj_set_style_bg_color(scr, kBgTop, 0);
-  lv_obj_set_style_bg_grad_color(scr, kBgBottom, 0);
-  lv_obj_set_style_bg_grad_dir(scr, LV_GRAD_DIR_VER, 0);
+  lv_obj_set_style_bg_color(scr, kBg, 0);
+  lv_obj_set_style_bg_grad_dir(scr, LV_GRAD_DIR_NONE, 0);
   lv_obj_set_style_text_font(scr, &inter_medium_15, 0);
   lv_obj_set_style_text_color(scr, kTextPrimary, 0);
   lv_obj_remove_flag(scr, LV_OBJ_FLAG_SCROLLABLE);

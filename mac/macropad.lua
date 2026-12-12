@@ -157,12 +157,9 @@ local function encodeForBoard(img, w, h, bg)
   return hs.base64.encode(header .. pixels)
 end
 
--- The board's background behind the logo: a vertical gradient over the 480-row
--- screen, 0x16171D at the top to 0x050506 at the bottom. The logo starts at row 14.
-local function headerBackground(y)
-  local t = (14 + y) / 479
-  local function mix(a, b) return math.floor(a + (b - a) * t + 0.5) end
-  return mix(0x16, 0x05), mix(0x17, 0x05), mix(0x1D, 0x06)
+-- The board's background behind the logo: one flat color, 0x101010.
+local function headerBackground()
+  return 0x10, 0x10, 0x10
 end
 
 local imageCache = {}
