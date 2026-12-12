@@ -1,0 +1,637 @@
+-- Khari (खरी): Mac side of the wireless touch pad.
+-- Install: run mac/install.sh (copies this file and the macropad/ folder into
+-- ~/.hammerspoon), and make sure ~/.hammerspoon/init.lua has:
+--     macropad = require("macropad")
+-- The board connects to ws://<this Mac>:8765/ws.
+--
+-- The buttons live in ~/.hammerspoon/macropad/config.json (see README for the format).
+-- Edit it and choose "Send layout to board again" from the खरी menu bar item.
+
+local M = {}
+M.port = 8765
+M.iconSize = 72                 -- app icon size in pixels on the board
+M.logoMaxW, M.logoMaxH = 160, 56 -- logo box at the top left of the board's header
+M.dir = os.getenv("HOME") .. "/.hammerspoon/macropad"
+M.configPath = M.dir .. "/config.json"
+M.defaultConfigPath = M.dir .. "/config.default.json"
+
+---------------------------------------------------------------------------
+-- Actions
+---------------------------------------------------------------------------
+local function runShell(cmd)
+  -- Login shell, so your PATH is available
+  hs.task.new("/bin/zsh", nil, { "-lc", cmd }):start()
+end
+
+local function mediaKey(key)
+  hs.eventtap.event.newSystemKeyEvent(key, true):post()
+  hs.eventtap.event.newSystemKeyEvent(key, false):post()
+end
+
+local savedMicVolume = 75
+
+local function micMuted()
+  local dev = hs.audiodevice.defaultInputDevice()
+  if not dev then return false end
+  local muted = dev:inputMuted()
+  if muted == nil then return (dev:inputVolume() or 0) == 0 end
+  return muted
+end
+
+local function toggleMic()
+  local dev = hs.audiodevice.defaultInputDevice()
+  if not dev then return end
+  local want = not micMuted()
+  -- Not every mic supports hardware mute; fall back to input volume 0.
+  if not dev:setInputMuted(want) then
+    if want then
+      savedMicVolume = dev:inputVolume() or savedMicVolume
+      dev:setInputVolume(0)
+    else
+      dev:setInputVolume(savedMicVolume)
+    end
+  end
+end
+
+local function outputMuted()
+  local dev = hs.audiodevice.defaultOutputDevice()
+  return dev and dev:muted() or false
+end
+
+-- Built-in actions. Those with `state` are toggles: the board lights them up while on.
+local BUILTINS = {
+  mic = { action = toggleMic, state = micMuted },
+  sound = { action = function() mediaKey("MUTE") end, state = outputMuted },
+  lock = { action = function() hs.caffeinate.lockScreen() end },
+  display_sleep = { action = function() runShell("pmset displaysleepnow") end },
+  sleep = { action = function() hs.caffeinate.systemSleep() end },
+  dark_mode = { action = function()
+    runShell([[osascript -e 'tell app "System Events" to tell appearance preferences to set dark mode to not dark mode']])
+  end },
+  reload = { action = function() hs.timer.doAfter(0.3, function() M.reloadConfig() end) end },
+}
+
+---------------------------------------------------------------------------
+-- Apps and images
+---------------------------------------------------------------------------
+local appSearchDirs = {
+  "/Applications", "/System/Applications", "/System/Applications/Utilities",
+  "/Applications/Utilities", os.getenv("HOME") .. "/Applications", "/System/Library/CoreServices",
+}
+
+local function appPath(name)
+  for _, dir in ipairs(appSearchDirs) do
+    local path = dir .. "/" .. name .. ".app"
+    if hs.fs.attributes(path) then return path end
+  end
+  return nil
+end
+
+local function installedApps()
+  local seen, names = {}, {}
+  for _, dir in ipairs(appSearchDirs) do
+    local ok, iter, data = pcall(hs.fs.dir, dir)
+    if ok and iter then
+      for f in iter, data do
+        local n = f:match("^(.+)%.app$")
+        if n and not seen[n] then seen[n] = true; names[#names + 1] = n end
+      end
+    end
+  end
+  table.sort(names, function(a, b) return a:lower() < b:lower() end)
+  return names
+end
+
+local function appImage(name)
+  -- By bundle ID: iconForFile on a symlinked app (e.g. Safari) adds an alias badge.
+  local path = appPath(name)
+  local info = path and hs.application.infoForBundlePath(path)
+  local img = info and info.CFBundleIdentifier and hs.image.imageFromAppBundle(info.CFBundleIdentifier)
+  if not img and path then img = hs.image.iconForFile(path) end
+  return img
+end
+
+-- The board gets images as 32-bit BMP, base64. We read the pixels ourselves and write
+-- the BMP by hand: macOS's own BMP export garbles app icons (noise, repeated rows),
+-- and its PNGs are 16-bit, which the board's PNG decoder can't read.
+-- `bg(y)`, if given, returns the r, g, b (0-255) to flatten row y onto (opaque result).
+local function le32(v)
+  return string.char(v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF)
+end
+
+local function unit(f)
+  f = math.floor((f or 0) * 255 + 0.5)
+  return f < 0 and 0 or (f > 255 and 255 or f)
+end
+
+local function encodeForBoard(img, w, h, bg)
+  local rep = img:bitmapRepresentation({ w = w, h = h })
+  if not rep then return nil end
+  local px = {}
+  for y = 0, h - 1 do
+    local br, bgc, bb
+    if bg then br, bgc, bb = bg(y) end
+    for x = 0, w - 1 do
+      local c = rep:colorAt({ x = x, y = y }) or {}
+      local r, g, b = c.red, c.green, c.blue
+      if r == nil then r = c.white or 0; g = r; b = r end
+      local a = unit(c.alpha or 1)
+      r, g, b = unit(r), unit(g), unit(b)
+      if bg then
+        r = (r * a + br * (255 - a) + 127) // 255
+        g = (g * a + bgc * (255 - a) + 127) // 255
+        b = (b * a + bb * (255 - a) + 127) // 255
+        a = 255
+      end
+      px[#px + 1] = string.char(b, g, r, a)
+    end
+  end
+  local pixels = table.concat(px)
+  -- BITMAPFILEHEADER + BITMAPINFOHEADER, 32 bpp, top-down (negative height), BI_RGB
+  local header = "BM" .. le32(54 + #pixels) .. le32(0) .. le32(54)
+    .. le32(40) .. le32(w) .. le32((-h) & 0xFFFFFFFF) .. string.char(1, 0, 32, 0)
+    .. le32(0) .. le32(#pixels) .. le32(2835) .. le32(2835) .. le32(0) .. le32(0)
+  return hs.base64.encode(header .. pixels)
+end
+
+-- The board's background behind the logo: a vertical gradient over the 480-row
+-- screen, 0x16171D at the top to 0x050506 at the bottom. The logo starts at row 14.
+local function headerBackground(y)
+  local t = (14 + y) / 479
+  local function mix(a, b) return math.floor(a + (b - a) * t + 0.5) end
+  return mix(0x16, 0x05), mix(0x17, 0x05), mix(0x1D, 0x06)
+end
+
+local imageCache = {}
+
+-- Keys: "app:<name>", "file:<path>" (tile pictures), "logo:<path>".
+local function imageFor(key)
+  if imageCache[key] then return imageCache[key] end
+  local kind, value = key:match("^(%a+):(.+)$")
+  local b64
+  if kind == "app" then
+    local img = appImage(value)
+    b64 = img and encodeForBoard(img, M.iconSize, M.iconSize)
+  elseif kind == "file" then
+    local img = hs.image.imageFromPath(value)
+    b64 = img and encodeForBoard(img, M.iconSize, M.iconSize)
+  elseif kind == "logo" then
+    local img = hs.image.imageFromPath(value)
+    if img then
+      local s = img:size()
+      local scale = math.min(M.logoMaxW / s.w, M.logoMaxH / s.h)
+      local w = math.max(1, math.floor(s.w * scale + 0.5))
+      local h = math.max(1, math.floor(s.h * scale + 0.5))
+      b64 = encodeForBoard(img, w, h, headerBackground)
+    end
+  end
+  imageCache[key] = b64
+  return b64
+end
+M.imageFor = imageFor
+
+-- A small PNG data URL for the configurator's preview.
+local function previewURL(img, size)
+  if not img then return nil end
+  local rep = img:bitmapRepresentation({ w = size, h = size }) or img
+  return rep:encodeAsURLString(false, "PNG")
+end
+
+---------------------------------------------------------------------------
+-- Config
+---------------------------------------------------------------------------
+local function readFile(path)
+  local f = io.open(path, "r")
+  if not f then return nil end
+  local s = f:read("a")
+  f:close()
+  return s
+end
+
+local function writeFile(path, s)
+  local tmp = path .. ".tmp"
+  local f = assert(io.open(tmp, "w"))
+  f:write(s)
+  f:close()
+  assert(os.rename(tmp, path))
+end
+
+local function loadConfig()
+  local raw = readFile(M.configPath)
+  if not raw then
+    raw = readFile(M.defaultConfigPath)
+    if raw then writeFile(M.configPath, raw) end
+  end
+  local ok, cfg = pcall(hs.json.decode, raw or "")
+  if not ok or type(cfg) ~= "table" or type(cfg.pages) ~= "table" then
+    hs.alert.show("Khari: couldn't read config.json, using an empty layout")
+    cfg = { version = 1, pages = {} }
+  end
+  return cfg, raw
+end
+
+local function actionFor(spec)
+  spec = spec or {}
+  local t = spec.type
+  if t == "app" then
+    return function() local p = appPath(spec.app or ""); if p then hs.application.launchOrFocus(p) end end
+  elseif t == "keys" then
+    return function() hs.eventtap.keyStroke(spec.mods or {}, spec.key or "", 0) end
+  elseif t == "media" then
+    return function() mediaKey(spec.key or "PLAY") end
+  elseif t == "text" then
+    return function() hs.eventtap.keyStrokes(spec.text or "") end
+  elseif t == "url" then
+    return function() hs.urlevent.openURL(spec.url or "") end
+  elseif t == "shell" then
+    return function() runShell(spec.command or "") end
+  elseif t == "shortcut" then
+    return function() runShell("shortcuts run " .. string.format("%q", spec.name or "")) end
+  elseif t == "builtin" then
+    local b = BUILTINS[spec.name or ""]
+    return b and b.action or function() end, b and b.state
+  end
+  return function() end
+end
+
+local byId, visiblePages, lastStates = {}, {}, {}
+
+-- Turns the config into board buttons; app buttons for apps that aren't installed are left out.
+local function buildPages()
+  byId, visiblePages = {}, {}
+  for pi, p in ipairs(M.config.pages or {}) do
+    local buttons = {}
+    for bi, b in ipairs(p.buttons or {}) do
+      local spec = b.action or {}
+      local entry = nil
+      local id = b.id or string.format("p%db%d", pi, bi)
+      local image = (b.image and b.image ~= "") and ("file:" .. b.image) or nil
+      if spec.type == "app" then
+        if appPath(spec.app or "") then
+          entry = { id = id, label = (b.label and b.label ~= "") and b.label or spec.app, sub = b.sub,
+                    icon = b.icon or "apps", image = image or ("app:" .. spec.app), color = b.color }
+        end
+      else
+        entry = { id = id, label = b.label, sub = b.sub, sub_active = b.sub_active, icon = b.icon,
+                  icon_active = b.icon_active, image = image, color = b.color }
+      end
+      if entry then
+        entry.action, entry.state = actionFor(spec)
+        buttons[#buttons + 1] = entry
+        byId[id] = entry
+      end
+    end
+    if #buttons > 0 then visiblePages[#visiblePages + 1] = { name = p.name, buttons = buttons } end
+  end
+end
+
+---------------------------------------------------------------------------
+-- Messages to the board
+---------------------------------------------------------------------------
+local function encode(t) return hs.json.encode(t) end
+
+local function currentStates()
+  local states = {}
+  for id, b in pairs(byId) do
+    if b.state then
+      local ok, v = pcall(b.state)
+      states[id] = (ok and v) and true or false
+    end
+  end
+  return states
+end
+
+local function timeMessage()
+  local now = os.time()
+  local localT, utcT = os.date("*t", now), os.date("!*t", now)
+  utcT.isdst = localT.isdst
+  local out = hs.execute("defaults read -g AppleICUForce24HourTime 2>/dev/null")
+  return {
+    type = "time", epoch = now, offset = math.floor(os.difftime(os.time(localT), os.time(utcT))),
+    h24 = (out or ""):match("1") ~= nil,
+  }
+end
+M.timeMessage = timeMessage
+
+-- The layout, with the time, weather and button states bundled in ("also"), so a
+-- freshly connected board gets everything in one message.
+local function layoutMessage()
+  local pages = {}
+  for _, p in ipairs(visiblePages) do
+    local buttons = {}
+    for _, b in ipairs(p.buttons) do
+      buttons[#buttons + 1] = {
+        id = b.id, label = b.label, sub = b.sub, sub_active = b.sub_active, icon = b.icon,
+        icon_active = b.icon_active, image = b.image, color = b.color, toggle = b.state ~= nil,
+      }
+    end
+    pages[#pages + 1] = { name = p.name, buttons = buttons }
+  end
+  local logo = M.config.logo
+  lastStates = currentStates()
+  local also = { timeMessage(), { type = "state", states = lastStates } }
+  if M.weather then also[#also + 1] = M.weather end
+  return { type = "layout", pages = pages, logo = (logo and logo ~= "") and ("logo:" .. logo) or "", also = also }
+end
+
+local function send(t)
+  if M.server then pcall(function() M.server:send(encode(t)) end) end
+end
+
+-- Pushes only the states that changed (or all of them when `force`).
+function M.pushStates(force)
+  local now = currentStates()
+  local changed, any = {}, false
+  for id, v in pairs(now) do
+    if force or lastStates[id] ~= v then changed[id] = v; any = true end
+  end
+  lastStates = now
+  if any then send({ type = "state", states = changed }) end
+end
+
+-- Re-reads config.json and sends the new layout to the board.
+function M.reloadConfig()
+  M.config = loadConfig()
+  buildPages()
+  send(layoutMessage())
+end
+
+-- Weather ------------------------------------------------------------------
+-- From Open-Meteo (free, no API key) for this Mac's location. Hammerspoon asks once
+-- for Location access; to skip that, set a fixed spot instead, e.g.
+--   M.weatherLocation = { latitude = 38.90, longitude = -77.04 }
+M.weatherLocation = nil
+M.weatherEvery = 15 * 60 -- seconds between updates
+
+-- WMO weather code -> { day icon, night icon, color, text }
+local WX = {
+  [0] = { "sunny", "clear_night", "#FFD60A", "Clear" },
+  [1] = { "partly_cloudy_day", "partly_cloudy_night", "#FFD60A", "Mostly clear" },
+  [2] = { "partly_cloudy_day", "partly_cloudy_night", "#FFD60A", "Partly cloudy" },
+  [3] = { "cloud", "cloud", "#AEAEB2", "Cloudy" },
+  [45] = { "foggy", "foggy", "#AEAEB2", "Fog" }, [48] = { "foggy", "foggy", "#AEAEB2", "Fog" },
+  [51] = { "rainy_light", "rainy_light", "#64D2FF", "Drizzle" },
+  [53] = { "rainy_light", "rainy_light", "#64D2FF", "Drizzle" },
+  [55] = { "rainy_light", "rainy_light", "#64D2FF", "Drizzle" },
+  [56] = { "rainy_light", "rainy_light", "#64D2FF", "Freezing drizzle" },
+  [57] = { "rainy_light", "rainy_light", "#64D2FF", "Freezing drizzle" },
+  [61] = { "rainy", "rainy", "#64D2FF", "Light rain" }, [63] = { "rainy", "rainy", "#64D2FF", "Rain" },
+  [65] = { "rainy", "rainy", "#64D2FF", "Heavy rain" },
+  [66] = { "rainy", "rainy", "#64D2FF", "Freezing rain" }, [67] = { "rainy", "rainy", "#64D2FF", "Freezing rain" },
+  [71] = { "weather_snowy", "weather_snowy", "#FFFFFF", "Light snow" },
+  [73] = { "weather_snowy", "weather_snowy", "#FFFFFF", "Snow" },
+  [75] = { "weather_snowy", "weather_snowy", "#FFFFFF", "Heavy snow" },
+  [77] = { "weather_snowy", "weather_snowy", "#FFFFFF", "Snow grains" },
+  [80] = { "rainy", "rainy", "#64D2FF", "Showers" }, [81] = { "rainy", "rainy", "#64D2FF", "Showers" },
+  [82] = { "rainy", "rainy", "#64D2FF", "Heavy showers" },
+  [85] = { "weather_snowy", "weather_snowy", "#FFFFFF", "Snow showers" },
+  [86] = { "weather_snowy", "weather_snowy", "#FFFFFF", "Snow showers" },
+  [95] = { "thunderstorm", "thunderstorm", "#FFD60A", "Thunderstorm" },
+  [96] = { "thunderstorm", "thunderstorm", "#FFD60A", "Thunderstorm" },
+  [99] = { "thunderstorm", "thunderstorm", "#FFD60A", "Thunderstorm" },
+}
+
+local function useFahrenheit()
+  local unit = hs.execute("defaults read -g AppleTemperatureUnit 2>/dev/null"):gsub("%s", "")
+  if unit ~= "" then return unit == "Fahrenheit" end
+  local region = (hs.host.locale.current() or ""):match("_(%u%u)")
+  return region == "US" or region == "LR" or region == "MM" or region == "BS" or region == "KY" or region == "PW"
+end
+
+local function currentLocation()
+  if M.weatherLocation then return M.weatherLocation end
+  if not hs.location.servicesEnabled() then return nil end
+  if not M.locationStarted then hs.location.start(); M.locationStarted = true end -- asks once
+  local loc = hs.location.get()
+  if loc and loc.latitude then return loc end
+  return nil
+end
+
+M.weather = nil -- last weather message sent to the board
+
+function M.updateWeather(send)
+  local loc = currentLocation()
+  if not loc then
+    -- No fix yet (or Location access is still being asked for): try again soon.
+    M.weatherRetry = hs.timer.doAfter(20, function() M.updateWeather(send) end) -- keep a reference
+    return
+  end
+  local f = useFahrenheit()
+  local url = string.format(
+    "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f"
+      .. "&current=temperature_2m,weather_code,is_day"
+      .. "&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto"
+      .. "&temperature_unit=%s",
+    loc.latitude, loc.longitude, f and "fahrenheit" or "celsius")
+  hs.http.asyncGet(url, nil, function(code, body)
+    if code ~= 200 then print("khari: weather HTTP " .. tostring(code)); return end
+    local ok, d = pcall(hs.json.decode, body)
+    if not ok or not d or not d.current then return end
+    local c = d.current
+    local w = WX[c.weather_code] or { "cloud", "cloud", "#AEAEB2", "—" }
+    local day = c.is_day == 1
+    local hi = d.daily and d.daily.temperature_2m_max and d.daily.temperature_2m_max[1]
+    local lo = d.daily and d.daily.temperature_2m_min and d.daily.temperature_2m_min[1]
+    local detail = w[4]
+    if hi and lo then detail = string.format("%s · H %d° L %d°", w[4], math.floor(hi + 0.5), math.floor(lo + 0.5)) end
+    M.weather = {
+      type = "weather",
+      icon = day and w[1] or w[2],
+      color = (not day and c.weather_code <= 2) and "#BFC5FF" or w[3],
+      temp = string.format("%d°", math.floor(c.temperature_2m + 0.5)),
+      detail = detail,
+    }
+    send(M.weather)
+  end)
+end
+
+
+---------------------------------------------------------------------------
+-- Server
+---------------------------------------------------------------------------
+local function onMessage(raw)
+  local ok, msg = pcall(hs.json.decode, raw)
+  if not ok or type(msg) ~= "table" then return "" end
+
+  if msg.type == "hello" then
+    return encode(layoutMessage())
+  elseif msg.type == "get_image" then
+    -- Sent in parts: the board's WebSocket library drops messages over 15 KB.
+    local key = tostring(msg.key)
+    local b64 = imageFor(key)
+    if not b64 then return "" end
+    local chunk = 12000
+    local parts = math.ceil(#b64 / chunk)
+    for i = 1, parts do
+      send({ type = "image", key = key, part = i, parts = parts,
+             data = b64:sub((i - 1) * chunk + 1, i * chunk) })
+    end
+    return ""
+  elseif msg.type == "press" then
+    local b = byId[msg.id]
+    if not b then return encode({ type = "toast", text = "Unknown button" }) end
+    local okAction, err = pcall(b.action)
+    if not okAction then
+      print("khari: " .. tostring(b.id) .. " failed: " .. tostring(err))
+      return encode({ type = "toast", text = (b.label or b.id) .. " failed" })
+    end
+    M.stateTimer = hs.timer.doAfter(0.2, function() M.pushStates(false) end)
+    return encode({ type = "ack", id = msg.id })
+  end
+  return ""
+end
+
+---------------------------------------------------------------------------
+-- Configurator window (menu bar: खरी > Configure…)
+---------------------------------------------------------------------------
+local appIconCache = {}
+
+local configurator = {}
+
+-- Requests from the configurator page. Each returns a value sent back to the page.
+function configurator.init()
+  local _, raw = loadConfig()
+  return { config = raw, apps = installedApps(), weather = M.weather }
+end
+
+function configurator.appIcon(args)
+  local name = args.name or ""
+  if appIconCache[name] == nil then
+    appIconCache[name] = previewURL(appImage(name), 128) or false
+  end
+  return appIconCache[name] or nil
+end
+
+function configurator.fileImage(args)
+  local img = args.path and hs.image.imageFromPath(args.path)
+  if not img then return nil end
+  if args.keepAspect then return img:encodeAsURLString(false, "PNG") end
+  return previewURL(img, 128)
+end
+
+function configurator.chooseImage()
+  local r = hs.dialog.chooseFileOrFolder("Choose an image", os.getenv("HOME"), true, false, false,
+    { "png", "jpg", "jpeg", "gif", "tif", "tiff", "heic", "bmp", "icns", "pdf", "svg", "webp" })
+  return r and r["1"] or nil
+end
+
+function configurator.save(args)
+  local ok, cfg = pcall(hs.json.decode, args.json or "")
+  if not ok or type(cfg) ~= "table" or type(cfg.pages) ~= "table" then
+    return { ok = false, error = "The layout couldn't be read." }
+  end
+  writeFile(M.configPath, args.json)
+  -- Pictures may have changed on disk under the same name.
+  for k in pairs(imageCache) do
+    if k:match("^file:") or k:match("^logo:") then imageCache[k] = nil end
+  end
+  M.config = cfg
+  buildPages()
+  local msg = encode(layoutMessage())
+  send(hs.json.decode(msg))
+  return { ok = true, bytes = #msg }
+end
+
+function configurator.test(args)
+  local spec = args.action or {}
+  local action = actionFor(spec)
+  local ok, err = pcall(action)
+  M.stateTimer = hs.timer.doAfter(0.2, function() M.pushStates(false) end)
+  return { ok = ok, error = not ok and tostring(err) or nil }
+end
+
+function configurator.defaults()
+  return readFile(M.defaultConfigPath)
+end
+
+function configurator.revealConfig()
+  hs.execute(string.format("open -R %q", M.configPath))
+end
+
+local function reply(id, value)
+  if not M.web then return end
+  M.web:evaluateJavaScript(string.format("window.__mpReply(%d, %s)", id, encode({ v = value })))
+end
+
+function M.configure()
+  if M.web then
+    M.web:show():bringToFront(true)
+    return
+  end
+  local uc = hs.webview.usercontent.new("mp")
+  uc:setCallback(function(m)
+    local ok, req = pcall(hs.json.decode, m.body or "")
+    if not ok or type(req) ~= "table" then return end
+    local handler = configurator[req.cmd or ""]
+    local okCall, result = pcall(function() return handler and handler(req.args or {}) end)
+    if not okCall then
+      print("khari configurator: " .. tostring(req.cmd) .. " failed: " .. tostring(result))
+      result = nil
+    end
+    reply(req.id or 0, result)
+  end)
+
+  local screen = hs.screen.mainScreen():frame()
+  local w, h = math.min(1240, screen.w - 80), math.min(820, screen.h - 80)
+  local rect = { x = screen.x + (screen.w - w) / 2, y = screen.y + (screen.h - h) / 2, w = w, h = h }
+  M.web = hs.webview.new(rect, { developerExtrasEnabled = true }, uc)
+    :windowTitle("Khari")
+    -- The page's own top bar runs under the (translucent) title bar, with the
+    -- window buttons on it; the page leaves room for them.
+    :windowStyle({ "titled", "closable", "resizable", "miniaturizable", "fullSizeContentView" })
+    :allowTextEntry(true)
+    :allowNewWindows(false)
+    :darkMode(true)
+    :deleteOnClose(true)
+    :windowCallback(function(action, wv)
+      if action == "closing" and M.web == wv then M.web = nil end
+    end)
+    :url("file://" .. M.dir .. "/configurator.html")
+    :show()
+    :bringToFront(true)
+  pcall(function() M.web:titleVisibility("hidden") end)
+  hs.focus()
+end
+
+local function setupMenu()
+  if M.menu then M.menu:delete() end
+  M.menu = hs.menubar.new()
+  M.menu:setTitle("खरी")
+  M.menu:setTooltip("Khari")
+  M.menu:setMenu(function()
+    local items = {}
+    -- The configurator (macropad/configurator.html) is optional.
+    if hs.fs.attributes(M.dir .. "/configurator.html") then
+      items[#items + 1] = { title = "Configure…", fn = M.configure }
+    end
+    items[#items + 1] = { title = "Edit config.json", fn = function() hs.execute(string.format("open -t %q", M.configPath)) end }
+    items[#items + 1] = { title = "Send layout to board again", fn = M.reloadConfig }
+    return items
+  end)
+end
+
+function M.start()
+  M.config = loadConfig()
+  buildPages()
+
+  if M.server then M.server:stop() end
+  M.server = hs.httpserver.new(false, false)
+  M.server:setPort(M.port)
+  M.server:setCallback(function() return "Khari helper is running.", 200, {} end)
+  M.server:websocket("/ws", onMessage)
+  M.server:start()
+
+  if M.timer then M.timer:stop() end
+  M.timer = hs.timer.doEvery(1.5, function() M.pushStates(false) end)
+  if M.clockTimer then M.clockTimer:stop() end
+  M.clockTimer = hs.timer.doEvery(600, function() send(timeMessage()) end)
+  if M.weatherTimer then M.weatherTimer:stop() end
+  M.weatherTimer = hs.timer.doEvery(M.weatherEvery, function() M.updateWeather(send) end)
+  M.updateWeather(send)
+
+  setupMenu()
+  hs.alert.show("Khari is listening on port " .. M.port)
+end
+
+M.start()
+return M

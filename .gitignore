@@ -1,0 +1,11 @@
+firmware/.pio/
+firmware/include/secrets.h
+.DS_Store
+
+# Font build output
+tools/fonts/build/
+
+# Configurator app (not published)
+mac/macropad/configurator.html
+mac/macropad/Inter.ttf
+mac/macropad/MaterialSymbolsRounded.ttf

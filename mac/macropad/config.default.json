@@ -1,0 +1,466 @@
+{
+  "version": 1,
+  "logo": "",
+  "pages": [
+    {
+      "name": "Main",
+      "buttons": [
+        {
+          "id": "mic",
+          "label": "Microphone",
+          "sub": "Live",
+          "sub_active": "Muted",
+          "icon": "mic",
+          "icon_active": "mic_off",
+          "color": "#FF453A",
+          "action": {
+            "type": "builtin",
+            "name": "mic"
+          }
+        },
+        {
+          "id": "sound",
+          "label": "Sound",
+          "sub": "On",
+          "sub_active": "Muted",
+          "icon": "volume_up",
+          "icon_active": "volume_off",
+          "color": "#FF9F0A",
+          "action": {
+            "type": "builtin",
+            "name": "sound"
+          }
+        },
+        {
+          "id": "play",
+          "label": "Play / Pause",
+          "sub": "Media",
+          "icon": "play_pause",
+          "color": "#FF375F",
+          "action": {
+            "type": "media",
+            "key": "PLAY"
+          }
+        },
+        {
+          "id": "prev",
+          "label": "Previous",
+          "sub": "Track",
+          "icon": "skip_previous",
+          "color": "#FF375F",
+          "action": {
+            "type": "media",
+            "key": "PREVIOUS"
+          }
+        },
+        {
+          "id": "next",
+          "label": "Next",
+          "sub": "Track",
+          "icon": "skip_next",
+          "color": "#FF375F",
+          "action": {
+            "type": "media",
+            "key": "NEXT"
+          }
+        },
+        {
+          "id": "voldown",
+          "label": "Volume",
+          "sub": "Down",
+          "icon": "volume_down",
+          "color": "#636366",
+          "action": {
+            "type": "media",
+            "key": "SOUND_DOWN"
+          }
+        },
+        {
+          "id": "volup",
+          "label": "Volume",
+          "sub": "Up",
+          "icon": "volume_up",
+          "color": "#636366",
+          "action": {
+            "type": "media",
+            "key": "SOUND_UP"
+          }
+        },
+        {
+          "id": "shot",
+          "label": "Screenshot",
+          "sub": "⇧⌘4",
+          "icon": "screenshot_region",
+          "color": "#5E5CE6",
+          "action": {
+            "type": "keys",
+            "mods": [
+              "cmd",
+              "shift"
+            ],
+            "key": "4"
+          }
+        },
+        {
+          "id": "spotlight",
+          "label": "Spotlight",
+          "sub": "⌘ Space",
+          "icon": "search",
+          "color": "#5E5CE6",
+          "action": {
+            "type": "keys",
+            "mods": [
+              "cmd"
+            ],
+            "key": "space"
+          }
+        },
+        {
+          "id": "lock",
+          "label": "Lock",
+          "sub": "⌃⌘Q",
+          "icon": "lock",
+          "color": "#636366",
+          "action": {
+            "type": "builtin",
+            "name": "lock"
+          }
+        },
+        {
+          "id": "app:Terminal",
+          "action": {
+            "type": "app",
+            "app": "Terminal"
+          }
+        },
+        {
+          "id": "app:Visual Studio Code",
+          "action": {
+            "type": "app",
+            "app": "Visual Studio Code"
+          },
+          "label": "VS Code"
+        },
+        {
+          "id": "app:Safari",
+          "action": {
+            "type": "app",
+            "app": "Safari"
+          }
+        },
+        {
+          "id": "app:Claude",
+          "action": {
+            "type": "app",
+            "app": "Claude"
+          }
+        },
+        {
+          "id": "app:Finder",
+          "action": {
+            "type": "app",
+            "app": "Finder"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Apps",
+      "buttons": [
+        {
+          "id": "app:Mail",
+          "action": {
+            "type": "app",
+            "app": "Mail"
+          }
+        },
+        {
+          "id": "app:Calendar",
+          "action": {
+            "type": "app",
+            "app": "Calendar"
+          }
+        },
+        {
+          "id": "app:Messages",
+          "action": {
+            "type": "app",
+            "app": "Messages"
+          }
+        },
+        {
+          "id": "app:Notes",
+          "action": {
+            "type": "app",
+            "app": "Notes"
+          }
+        },
+        {
+          "id": "app:Music",
+          "action": {
+            "type": "app",
+            "app": "Music"
+          }
+        },
+        {
+          "id": "app:Slack",
+          "action": {
+            "type": "app",
+            "app": "Slack"
+          }
+        },
+        {
+          "id": "app:Microsoft Teams",
+          "action": {
+            "type": "app",
+            "app": "Microsoft Teams"
+          },
+          "label": "Teams"
+        },
+        {
+          "id": "app:zoom.us",
+          "action": {
+            "type": "app",
+            "app": "zoom.us"
+          },
+          "label": "Zoom"
+        },
+        {
+          "id": "app:Spotify",
+          "action": {
+            "type": "app",
+            "app": "Spotify"
+          }
+        },
+        {
+          "id": "app:Photos",
+          "action": {
+            "type": "app",
+            "app": "Photos"
+          }
+        },
+        {
+          "id": "app:System Settings",
+          "action": {
+            "type": "app",
+            "app": "System Settings"
+          },
+          "label": "Settings"
+        },
+        {
+          "id": "app:App Store",
+          "action": {
+            "type": "app",
+            "app": "App Store"
+          }
+        },
+        {
+          "id": "app:Activity Monitor",
+          "action": {
+            "type": "app",
+            "app": "Activity Monitor"
+          },
+          "label": "Activity"
+        },
+        {
+          "id": "app:Calculator",
+          "action": {
+            "type": "app",
+            "app": "Calculator"
+          }
+        },
+        {
+          "id": "app:Xcode",
+          "action": {
+            "type": "app",
+            "app": "Xcode"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Edit",
+      "buttons": [
+        {
+          "id": "copy",
+          "label": "Copy",
+          "sub": "⌘C",
+          "icon": "content_copy",
+          "color": "#0A84FF",
+          "action": {
+            "type": "keys",
+            "mods": [
+              "cmd"
+            ],
+            "key": "c"
+          }
+        },
+        {
+          "id": "paste",
+          "label": "Paste",
+          "sub": "⌘V",
+          "icon": "content_paste",
+          "color": "#0A84FF",
+          "action": {
+            "type": "keys",
+            "mods": [
+              "cmd"
+            ],
+            "key": "v"
+          }
+        },
+        {
+          "id": "cut",
+          "label": "Cut",
+          "sub": "⌘X",
+          "icon": "content_cut",
+          "color": "#0A84FF",
+          "action": {
+            "type": "keys",
+            "mods": [
+              "cmd"
+            ],
+            "key": "x"
+          }
+        },
+        {
+          "id": "undo",
+          "label": "Undo",
+          "sub": "⌘Z",
+          "icon": "undo",
+          "color": "#636366",
+          "action": {
+            "type": "keys",
+            "mods": [
+              "cmd"
+            ],
+            "key": "z"
+          }
+        },
+        {
+          "id": "redo",
+          "label": "Redo",
+          "sub": "⇧⌘Z",
+          "icon": "redo",
+          "color": "#636366",
+          "action": {
+            "type": "keys",
+            "mods": [
+              "cmd",
+              "shift"
+            ],
+            "key": "z"
+          }
+        },
+        {
+          "id": "save",
+          "label": "Save",
+          "sub": "⌘S",
+          "icon": "save",
+          "color": "#30D158",
+          "action": {
+            "type": "keys",
+            "mods": [
+              "cmd"
+            ],
+            "key": "s"
+          }
+        },
+        {
+          "id": "find",
+          "label": "Find",
+          "sub": "⌘F",
+          "icon": "find_in_page",
+          "color": "#FF9F0A",
+          "action": {
+            "type": "keys",
+            "mods": [
+              "cmd"
+            ],
+            "key": "f"
+          }
+        },
+        {
+          "id": "mission",
+          "label": "Mission Control",
+          "sub": "⌃↑",
+          "icon": "grid_view",
+          "color": "#BF5AF2",
+          "action": {
+            "type": "keys",
+            "mods": [
+              "ctrl"
+            ],
+            "key": "up"
+          }
+        },
+        {
+          "id": "desktop_l",
+          "label": "Desktop",
+          "sub": "⌃← Previous",
+          "icon": "chevron_left",
+          "color": "#BF5AF2",
+          "action": {
+            "type": "keys",
+            "mods": [
+              "ctrl"
+            ],
+            "key": "left"
+          }
+        },
+        {
+          "id": "desktop_r",
+          "label": "Desktop",
+          "sub": "⌃→ Next",
+          "icon": "chevron_right",
+          "color": "#BF5AF2",
+          "action": {
+            "type": "keys",
+            "mods": [
+              "ctrl"
+            ],
+            "key": "right"
+          }
+        }
+      ]
+    },
+    {
+      "name": "System",
+      "buttons": [
+        {
+          "id": "reload",
+          "label": "Reload",
+          "sub": "Layout",
+          "icon": "refresh",
+          "color": "#30B0C7",
+          "action": {
+            "type": "builtin",
+            "name": "reload"
+          }
+        },
+        {
+          "id": "sleep_display",
+          "label": "Display Off",
+          "sub": "Sleep screen",
+          "icon": "bedtime",
+          "color": "#5E5CE6",
+          "action": {
+            "type": "builtin",
+            "name": "display_sleep"
+          }
+        },
+        {
+          "id": "dark_mode",
+          "label": "Appearance",
+          "sub": "Light / Dark",
+          "icon": "dark_mode",
+          "color": "#636366",
+          "action": {
+            "type": "builtin",
+            "name": "dark_mode"
+          }
+        }
+      ]
+    }
+  ]
+}

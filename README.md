@@ -1,0 +1,177 @@
+# Khari (खरी)
+
+A wireless touch pad for your Mac, built on the Guition JC8048W550C: an ESP32-S3
+board with a 5" 800×480 touch screen.
+
+The board shows pages of buttons. A tap goes over Wi-Fi to a small
+[Hammerspoon](https://www.hammerspoon.org) helper on your Mac, which runs the
+action and sends state back. For example, the microphone button lights up while
+you're muted.
+
+![Main page](docs/screenshots/page1.png)
+
+| Apps | Edit | System |
+|---|---|---|
+| ![Apps](docs/screenshots/page2.png) | ![Edit](docs/screenshots/page3.png) | ![System](docs/screenshots/page4.png) |
+
+*Screenshots taken from the board itself (`tools/screenshot.py`).*
+
+## What it does
+- **Pages of up to 15 buttons.** Swipe left or right to change pages, or tap the dots.
+- **Buttons can:**
+  - open an app, showing its real icon
+  - press a keyboard shortcut or a media key
+  - type text
+  - open a website
+  - run a shell command
+  - run an item from the Shortcuts app
+  - use built-in Mac controls
+- **Toggles** for the mic and sound mute light up while they're on and follow changes you make on the Mac.
+- **Header:** the time and date, the weather (from [Open-Meteo](https://open-meteo.com), no API key), and an optional logo.
+- **Layout lives on the Mac.** To change buttons, edit a JSON file. You don't need to reflash the board.
+
+```
+board (LVGL) --tap--> ws://your-mac:8765/ws --> Hammerspoon --> keystroke / app / shell / Shortcut
+             <--layout, state, time, weather, images--
+```
+
+## Setup
+
+### 1. Mac helper
+1. Install Hammerspoon: `brew install --cask hammerspoon`. Open it and grant
+   **Accessibility** access, which it needs to send keystrokes.
+2. Run `mac/install.sh`. It does three things:
+   - copies the helper into `~/.hammerspoon`
+   - adds `macropad = require("macropad")` to `init.lua`
+   - reloads Hammerspoon
+
+   You should see "Khari is listening on port 8765", and **खरी** appears in the menu bar.
+   If macOS asks whether to accept incoming connections, allow it.
+
+### 2. Firmware
+1. Copy `firmware/include/secrets.example.h` to `secrets.h`, which git ignores. Fill in:
+   - your Wi-Fi name and password
+   - `MAC_HOST`: your Mac's local hostname (System Settings > General > Sharing,
+     ending in `.local`) or its IP address
+2. Set `upload_port` in `firmware/platformio.ini` to your board's serial port, then flash it:
+   ```
+   cd firmware
+   pio run -t upload
+   pio device monitor
+   ```
+   Uploads run at 115200 baud and take about 2 minutes. Faster speeds hit serial noise on this board.
+
+## Changing the buttons
+The layout is in `~/.hammerspoon/macropad/config.json`. The first install copies it from
+`mac/macropad/config.default.json`, and running `install.sh` again keeps your copy.
+After editing it, choose **Send layout to board again** from the खरी menu.
+
+```json
+{
+  "version": 1,
+  "logo": "/path/to/logo.svg",
+  "pages": [
+    {
+      "name": "Main",
+      "buttons": [
+        { "id": "mic", "label": "Microphone", "sub": "Live", "sub_active": "Muted",
+          "icon": "mic", "icon_active": "mic_off", "color": "#FF453A",
+          "action": { "type": "builtin", "name": "mic" } },
+        { "id": "shot", "label": "Screenshot", "sub": "⇧⌘4", "icon": "screenshot_region",
+          "color": "#5E5CE6", "action": { "type": "keys", "mods": ["cmd", "shift"], "key": "4" } },
+        { "id": "app:Safari", "action": { "type": "app", "app": "Safari" } }
+      ]
+    }
+  ]
+}
+```
+
+**Button fields**
+- `id`: unique on its page.
+- `label`: the main text.
+- `sub`: a small second line.
+- `icon`: a [Material Symbols](https://fonts.google.com/icons) name. The list the board has is under "Icons and fonts" below.
+- `color`: the tile color, as `"#RRGGBB"`.
+- `image`: a path to a picture, shown large instead of the icon.
+- `logo`: a picture shown at the top left of the header, up to 160×56. It can be SVG, PNG or anything else macOS can open.
+
+**Actions**
+
+| `type` | Fields | Does |
+|---|---|---|
+| `app` | `app` (name in /Applications) | Opens or focuses the app; the tile shows its icon |
+| `keys` | `mods` (`cmd`, `shift`, `alt`, `ctrl`), `key` (`a`, `4`, `space`, `return`, `left`, `f5`, …) | Presses a shortcut |
+| `media` | `key`: `PLAY`, `NEXT`, `PREVIOUS`, `SOUND_UP`, `SOUND_DOWN`, `MUTE`, `BRIGHTNESS_UP`, `BRIGHTNESS_DOWN` | Media and volume keys |
+| `text` | `text` | Types the text |
+| `url` | `url` | Opens a website |
+| `shell` | `command` | Runs it in your login shell |
+| `shortcut` | `name` | Runs an item from the Shortcuts app |
+| `builtin` | `name`: `mic`, `sound` (toggles), `lock`, `display_sleep`, `sleep`, `dark_mode`, `reload` | Mac controls |
+
+Toggles (`mic`, `sound`) also take `sub_active` and `icon_active`, which show while they're on.
+
+## Protocol (JSON over WebSocket)
+| Direction | Message |
+|---|---|
+| board → Mac | `{"type":"hello","device":"jc8048w550c","version":1}` on connect |
+| board → Mac | `{"type":"press","id":"mic"}` |
+| board → Mac | `{"type":"get_image","key":"app:Safari"}` |
+| Mac → board | `{"type":"layout","pages":[…],"logo":"logo:/path","also":[…]}`: the reply to hello. `also` bundles the time, weather and button states. |
+| Mac → board | `{"type":"state","states":{"mic":true}}` (lights buttons up) |
+| Mac → board | `{"type":"image","key":…,"part":1,"parts":3,"data":…}`: base64 32-bit BMP, sent in parts because the board drops messages over 15 KB |
+| Mac → board | `{"type":"time",…}`, `{"type":"weather",…}`, `{"type":"toast","text":"…"}` |
+
+## Screenshots and debugging
+Over USB serial, at 115200 baud:
+- `P` switches to the next page.
+- `S` sends a screenshot.
+
+To save every page as a PNG:
+```
+python3 tools/screenshot.py /dev/cu.usbserial-XXXX docs/screenshots --pages 4
+```
+Each screenshot takes about 70 seconds to transfer. Opening the port restarts the board.
+
+## Notes on the display
+The RGB panel streams its picture from PSRAM, and PSRAM is shared with everything
+else. Heavy PSRAM traffic can make the picture jump or shift. What keeps it stable:
+- The panel is fed from two small refill buffers in internal RAM, filled by an IRAM
+  interrupt from our own PSRAM framebuffer. Refills are skipped while flash is busy.
+- LVGL renders into a 40-row buffer in internal RAM.
+- The pixel clock runs at 14 MHz.
+- The GDMA driver is linked into IRAM (`firmware/ld/sections.ld`).
+- App icons are blended onto the tile color once, when they arrive, so redraws only copy them.
+
+A loose USB cable can cause glitches that look like software bugs.
+
+## Before you flash
+Back up the board's original firmware first, to restore it later if you want:
+```
+esptool --chip esp32s3 -p /dev/cu.usbserial-XXXX -b 115200 read-flash 0 0x1000000 original_firmware_16MB.bin
+```
+To restore it, use `write-flash 0 original_firmware_16MB.bin`.
+
+## Icons and fonts
+- Icons: [Material Symbols Rounded](https://fonts.google.com/icons) (Apache 2.0), filled, weight 500.
+- Text: [Inter](https://rsms.me/inter/) (SIL Open Font License), SemiBold and Medium.
+
+The board has these icons:
+mic, mic_off, headphones, volume_up, volume_down, volume_off, volume_mute, play_arrow, pause,
+play_pause, skip_previous, skip_next, stop_circle, music_note, screenshot_region, photo_camera,
+videocam, videocam_off, screen_share, search, lock, power_settings_new, bedtime, light_mode,
+dark_mode, brightness_high, brightness_low, terminal, code, bug_report, rocket_launch, smart_toy,
+auto_awesome, keyboard, keyboard_command_key, public, language, folder, mail, calendar_month, chat,
+coffee, content_copy, content_paste, content_cut, undo, redo, save, find_in_page, edit, delete,
+grid_view, apps, chevron_left, chevron_right, arrow_back, arrow_forward, refresh, download, upload,
+cloud, settings, home, bolt, notifications, star, check, close, timer, lightbulb, thermostat.
+
+To add one:
+1. Find its name on fonts.google.com/icons.
+2. Add it to `ICONS` in `tools/fonts/build_fonts.py`.
+3. Run `uv run --with fonttools tools/fonts/build_fonts.py`.
+4. Reflash the board.
+
+## Ideas
+- Bluetooth keyboard fallback for when the Mac helper isn't running.
+- Pages that switch with the frontmost app (Hammerspoon `hs.application.watcher`).
+- Show build or CI status on buttons.
