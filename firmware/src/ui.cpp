@@ -66,6 +66,8 @@ struct Tile {
   lv_obj_t* w_detail = nullptr;
   lv_obj_t* w_bar = nullptr;
   lv_obj_t* w_art = nullptr;   // optional picture on the left (album art)
+  lv_obj_t* w_lines[3] = {};   // list mode (e.g. today's meetings), instead of value/detail/bar
+  bool list_mode = false;
   std::string art_key;
 };
 
@@ -306,6 +308,30 @@ void layout_widget(Tile* t) {
   lv_obj_set_width(t->w_detail, w);
   lv_obj_set_pos(t->w_bar, x, 100);
   lv_obj_set_width(t->w_bar, w);
+  for (int i = 0; i < 3; i++) {
+    lv_obj_set_pos(t->w_lines[i], x, 40 + i * 22);
+    lv_obj_set_width(t->w_lines[i], w);
+  }
+}
+
+// List mode shows up to 3 lines of text in place of the value, detail and bar.
+void set_widget_list(Tile* t, const char* text) {
+  t->list_mode = *text != 0;
+  for (lv_obj_t* o : {t->w_value, t->w_detail}) {
+    if (t->list_mode) lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+  }
+  if (t->list_mode) lv_obj_add_flag(t->w_bar, LV_OBJ_FLAG_HIDDEN);
+  const char* p = text;
+  for (int i = 0; i < 3; i++) {
+    const char* nl = strchr(p, '\n');
+    const size_t n = nl ? nl - p : strlen(p);
+    std::string line(p, n);
+    lv_label_set_text(t->w_lines[i], line.c_str());
+    if (t->list_mode && n) lv_obj_remove_flag(t->w_lines[i], LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(t->w_lines[i], LV_OBJ_FLAG_HIDDEN);
+    p = nl ? nl + 1 : p + n;
+  }
 }
 
 // Width of UTF-8 `text` in `font`, from each letter's advance.
@@ -378,6 +404,12 @@ void make_widget(Tile* t, JsonObjectConst b) {
   lv_obj_set_style_bg_opa(fill, LV_OPA_COVER, 0);
   lv_obj_add_flag(t->w_bar, LV_OBJ_FLAG_HIDDEN);
 
+  for (int i = 0; i < 3; i++) {
+    t->w_lines[i] = make_label(o, &inter_medium_15, kTextPrimary, "");
+    lv_label_set_long_mode(t->w_lines[i], LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_add_flag(t->w_lines[i], LV_OBJ_FLAG_HIDDEN);
+  }
+
   layout_widget(t);
   set_widget_value(t, "-");
 }
@@ -390,7 +422,8 @@ void update_widget(Tile* t, JsonObjectConst d) {
   if (d["image"].is<const char*>()) set_widget_art(t, d["image"]);
   if (d["value"].is<const char*>()) set_widget_value(t, d["value"]);
   if (d["detail"].is<const char*>()) lv_label_set_text(t->w_detail, d["detail"]);
-  if (!d["progress"].isNull()) {
+  if (d["list"].is<const char*>()) set_widget_list(t, d["list"]);
+  if (!d["progress"].isNull() && !t->list_mode) {
     const int pct = d["progress"] | -1;
     if (pct < 0) {
       lv_obj_add_flag(t->w_bar, LV_OBJ_FLAG_HIDDEN);
@@ -409,7 +442,7 @@ void make_tile(lv_obj_t* parent, JsonObjectConst b) {
   t->image_key = b["image"] | "";
   t->kind = (b["widget"] | false) ? Kind::Widget
             : (b["toggle"] | false) ? Kind::Toggle : !t->image_key.empty() ? Kind::App : Kind::Action;
-  t->span = (t->kind == Kind::Widget && (b["span"] | 1) == 2) ? 2 : 1;
+  t->span = t->kind == Kind::Widget ? LV_CLAMP(1, b["span"] | 1, 3) : 1;
   if (t->kind == Kind::Widget) t->image_key.clear();
   t->glyph_off = glyph(b["icon"] | (const char*)nullptr);
   if (!t->glyph_off) t->glyph_off = glyph(t->kind == Kind::App ? "apps" : "star");
@@ -668,7 +701,7 @@ void ui_apply_layout(JsonArrayConst pages) {
 
     int count = 0;
     for (JsonObjectConst b : page["buttons"].as<JsonArrayConst>()) {
-      count += (b["widget"] | false) && (b["span"] | 1) == 2 ? 2 : 1;
+      count += (b["widget"] | false) ? LV_CLAMP(1, b["span"] | 1, 3) : 1;
       if (count > kCols * kRows) break;  // one screen per page
       make_tile(p, b);
     }

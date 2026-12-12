@@ -126,6 +126,9 @@ body.dragging-any, body.dragging-any * { cursor: grabbing !important; }
 .tile.app .chip { left: 40px; top: 10px; width: 60px; height: 60px; border-radius: 15px; }
 .tile.missing { opacity: .45; }
 .tile.widget.wide { grid-column: span 2; width: 292px; }
+.tile.widget.wide3 { grid-column: span 3; width: 444px; }
+.tile.widget .w-line { position: absolute; left: 14px; right: 14px; font-size: 15px; font-weight: 500;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile.widget .w-icon { position: absolute; left: 12px; top: 8px; font-size: 28px; }
 .tile.widget .w-title { position: absolute; left: 44px; right: 14px; top: 14px; font-size: 13px; font-weight: 500; color: #8e8e93;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -296,6 +299,7 @@ const TYPES = [
 const WIDGETS = {
   now_playing: ["Now playing", "Now playing", "music_note", "#FF375F", 2],
   meeting: ["Next meeting", "Next meeting", "calendar_month", "#0A84FF", 2],
+  agenda: ["Today's meetings", "Today", "calendar_month", "#0A84FF", 3],
   stats: ["Mac stats", "This Mac", "bolt", "#30D158", 2],
   timer: ["Timer", "Timer", "timer", "#FF9F0A", 1],
   custom: ["Custom", "Custom", "star", "#BF5AF2", 1],
@@ -304,11 +308,12 @@ const WIDGETS = {
 const WIDGET_SAMPLE = {
   now_playing: ["Song title", "Artist", 40],
   meeting: ["Team sync", "in 25 min · 2:30 PM", -1],
+  agenda: ["", "", -1, ["Now   Team sync · Room 4", "2:30 PM   Design review", "4:00 PM   1:1 with Sam"]],
   stats: ["CPU 12%", "Memory 61% · Battery 88%", 12],
   timer: ["25:00", "Tap to start", -1],
   custom: ["–", "Runs your command", -1],
 };
-const spanOf = b => (b && b.action && b.action.type === "widget" && b.span === 2) ? 2 : 1;
+const spanOf = b => (b && b.action && b.action.type === "widget") ? Math.max(1, Math.min(3, b.span || 1)) : 1;
 const usedSlots = p => p.buttons.reduce((n, b) => n + spanOf(b), 0);
 const MEDIA = [
   ["PLAY", "Play / Pause"], ["NEXT", "Next track"], ["PREVIOUS", "Previous track"],
@@ -323,6 +328,8 @@ const BUILTINS = {
   sleep: { name: "Sleep Mac", label: "Sleep", sub: "Mac", icon: "power_settings_new", color: "#636366" },
   dark_mode: { name: "Switch light / dark", label: "Appearance", sub: "Light / Dark", icon: "dark_mode", color: "#636366" },
   reload: { name: "Resend layout to board", label: "Reload", sub: "Layout", icon: "refresh", color: "#30B0C7" },
+  mission_control: { name: "Mission Control", label: "Mission Control", sub: "All windows", icon: "grid_view", color: "#BF5AF2" },
+  app_grid: { name: "Apps (Launchpad)", label: "Apps", sub: "All apps", icon: "apps", color: "#0A84FF" },
 };
 const MOD_ORDER = [["ctrl", "⌃", "Control"], ["alt", "⌥", "Option"], ["shift", "⇧", "Shift"], ["cmd", "⌘", "Command"]];
 
@@ -660,18 +667,19 @@ function tileHTML(b) {
   const toggle = !!(builtin && builtin.toggle);
   if (t === "widget") {
     const kind = WIDGETS[a.kind] ? a.kind : "custom";
-    const [value, detail, progress] = WIDGET_SAMPLE[kind];
-    const wide = spanOf(b) === 2;
+    const [value, detail, progress, lines] = WIDGET_SAMPLE[kind];
+    const wide = spanOf(b) >= 2;
     const art = kind === "now_playing" && wide;
     const color = b.color || WIDGETS[kind][3];
     const small = value.length > (wide && !art ? 14 : 6);
     return {
-      cls: "tile widget" + (wide ? " wide" : "") + (art ? " art" : ""),
+      cls: "tile widget" + (spanOf(b) === 3 ? " wide3" : wide ? " wide" : "") + (art ? " art" : ""),
       html: (art ? `<div class="w-art"><span class="sym">music_note</span></div>` : "") +
         `<span class="sym w-icon" style="color:${esc(color)}">${esc(b.icon || WIDGETS[kind][2])}</span>
-        <div class="w-title">${esc(b.label || WIDGETS[kind][1])}</div>
+        <div class="w-title">${esc(b.label || WIDGETS[kind][1])}${lines ? ` · ${lines.length} left` : ""}</div>` +
+        (lines ? lines.map((l, i) => `<div class="w-line" style="top:${40 + i * 22}px">${esc(spanOf(b) >= 3 ? l : l.replace(/ · .*/, ""))}</div>`).join("") : `
         <div class="w-value${small ? " small" : ""}">${esc(kind === "timer" ? String(a.minutes || 25).padStart(2, "0") + ":00" : value)}</div>
-        <div class="w-detail">${esc(kind === "custom" ? (a.command ? `Your command, every ${a.interval || 60} s` : "Set a command") : detail)}</div>` +
+        <div class="w-detail">${esc(kind === "custom" ? (a.command ? `Your command, every ${a.interval || 60} s` : "Set a command") : detail)}</div>`) +
         (progress >= 0 ? `<div class="w-bar"><i style="width:${progress}%;background:${esc(color)}"></i></div>` : ""),
       style: "",
     };
@@ -866,11 +874,12 @@ function renderInspector() {
     h += field("Widget", `<select id="widgetKind">${Object.entries(WIDGETS).map(([k, v]) => `<option value="${k}" ${a.kind === k ? "selected" : ""}>${v[0]}</option>`).join("")}</select>`, {
       now_playing: "Song and artist from Music or Spotify, with album art when 2 wide. Tap to play or pause.",
       meeting: "Your next event today or tomorrow, from the Calendar app's accounts. Tap to join its video call, or open Calendar.",
+      agenda: "The rest of today's meetings, up to 3 at a time, with times (and places when 3 wide). Tap to join the current or next meeting's call. Teams meetings show up when your work account is in the Calendar app.",
       stats: "CPU, memory and battery, every few seconds. Tap to open Activity Monitor.",
       timer: "Tap to start a countdown, tap again to stop. Your Mac chimes when it's done.",
       custom: "Runs a shell command and shows its output: the first line big, the second line under it, and a third line with a number from 0 to 100 draws a bar. Or print JSON: {\"value\", \"detail\", \"progress\"}.",
     }[a.kind] || "");
-    h += field("Width", `<div class="seg" id="spanSeg"><button data-span="1" class="${spanOf(b) === 1 ? "on" : ""}">1 button</button><button data-span="2" class="${spanOf(b) === 2 ? "on" : ""}">2 buttons</button></div>`);
+    h += field("Width", `<div class="seg" id="spanSeg"><button data-span="1" class="${spanOf(b) === 1 ? "on" : ""}">1 button</button><button data-span="2" class="${spanOf(b) === 2 ? "on" : ""}">2 buttons</button><button data-span="3" class="${spanOf(b) === 3 ? "on" : ""}">3 buttons</button></div>`);
     if (a.kind === "timer") h += field("Minutes", `<input type="number" id="timerMin" min="1" max="180" value="${esc(a.minutes || 25)}">`);
     if (a.kind === "custom") {
       h += field("Command", `<textarea id="wCmd" placeholder="e.g. curl -s 'wttr.in/?format=%t'">${esc(a.command || "")}</textarea>`, "Runs in your login shell (zsh).");
@@ -1020,7 +1029,7 @@ function wireInspector(b) {
   if ($("widgetKind")) $("widgetKind").onchange = () => setWidgetKind(b, $("widgetKind").value);
   $("inspector").querySelectorAll("#spanSeg button").forEach(btn => btn.onclick = () => {
     const want = +btn.dataset.span;
-    if (want === 2 && spanOf(b) === 1 && usedSlots(page()) + 1 > PER_PAGE) { toast("No room on this page for a wider widget.", true); return; }
+    if (usedSlots(page()) - spanOf(b) + want > PER_PAGE) { toast("No room on this page for a wider widget.", true); return; }
     b.span = want;
     changed();
   });
@@ -1086,7 +1095,7 @@ function setWidgetKind(b, kind) {
   delete b.sub; delete b.image;
   const p = page();
   const room = PER_PAGE - usedSlots(p) + spanOf(b);
-  b.span = span === 2 && room >= 2 ? 2 : 1;
+  b.span = Math.max(1, Math.min(span, room));
   changed();
 }
 

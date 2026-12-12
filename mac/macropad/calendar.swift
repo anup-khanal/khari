@@ -1,6 +1,6 @@
-// Prints the next calendar event (today or tomorrow) as JSON, for Khari's "Next meeting"
-// widget: {"title", "start", "end" (UTC seconds), "url"} or {} when there is none, or
-// {"error"} when calendar access isn't granted.
+// Prints today's and tomorrow's timed calendar events as JSON, for Khari's meeting
+// widgets: {"events": [{"title", "start", "end" (UTC seconds), "url", "location",
+// "calendar"}], "sources": [account names]}, or {"error"} without calendar access.
 import EventKit
 import Foundation
 
@@ -21,19 +21,27 @@ func out(_ obj: [String: Any]) {
 
 guard granted else { out(["error": "no calendar access"]); exit(0) }
 
-let now = Date()
-let end = Calendar.current.date(byAdding: .day, value: 2, to: Calendar.current.startOfDay(for: now))!
-let events = store.events(matching: store.predicateForEvents(withStart: now, end: end, calendars: nil))
-  .filter { !$0.isAllDay && $0.endDate > now && $0.status != .canceled }
+let cal = Calendar.current
+let dayStart = cal.startOfDay(for: Date())
+let end = cal.date(byAdding: .day, value: 2, to: dayStart)!
+let events = store.events(matching: store.predicateForEvents(withStart: dayStart, end: end, calendars: nil))
+  .filter { !$0.isAllDay && $0.status != .canceled }
   .sorted { $0.startDate < $1.startDate }
 
-guard let e = events.first else { out([:]); exit(0) }
+// A video link from the URL, location or notes (Teams, Zoom, Meet, Webex).
+let pattern = #"https://[^\s<>"]*(teams\.microsoft\.com|teams\.live\.com|zoom\.us|meet\.google\.com|webex\.com)[^\s<>"]*"#
+func link(_ e: EKEvent) -> String {
+  let text = [e.url?.absoluteString, e.location, e.notes].compactMap { $0 }.joined(separator: " ")
+  if let r = text.range(of: pattern, options: .regularExpression) { return String(text[r]) }
+  return ""
+}
 
-// A video link from the URL, location or notes (Zoom, Meet, Teams, Webex).
-let text = [e.url?.absoluteString, e.location, e.notes].compactMap { $0 }.joined(separator: " ")
-let pattern = #"https://[^\s<>"]*(zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com)[^\s<>"]*"#
-var link = ""
-if let r = text.range(of: pattern, options: .regularExpression) { link = String(text[r]) }
-
-out(["title": e.title ?? "Event", "start": Int(e.startDate.timeIntervalSince1970),
-     "end": Int(e.endDate.timeIntervalSince1970), "url": link])
+let list: [[String: Any]] = events.map { e in
+  var location = e.location ?? ""
+  if location.hasPrefix("https://") || location.contains("Microsoft Teams") { location = "" }
+  return ["title": e.title ?? "Event", "start": Int(e.startDate.timeIntervalSince1970),
+          "end": Int(e.endDate.timeIntervalSince1970), "url": link(e), "location": location,
+          "calendar": e.calendar.title]
+}
+let sources = Array(Set(store.calendars(for: .event).map { $0.source.title })).sorted()
+out(["events": list, "sources": sources])

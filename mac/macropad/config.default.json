@@ -383,15 +383,12 @@
         {
           "id": "mission",
           "label": "Mission Control",
-          "sub": "⌃↑",
+          "sub": "All windows",
           "icon": "grid_view",
           "color": "#BF5AF2",
           "action": {
-            "type": "keys",
-            "mods": [
-              "ctrl"
-            ],
-            "key": "up"
+            "type": "builtin",
+            "name": "mission_control"
           }
         },
         {
@@ -465,6 +462,17 @@
     {
       "name": "Widgets",
       "buttons": [
+        {
+          "id": "w_today",
+          "label": "Today",
+          "icon": "calendar_month",
+          "color": "#0A84FF",
+          "span": 3,
+          "action": {
+            "type": "widget",
+            "kind": "agenda"
+          }
+        },
         {
           "id": "w_music",
           "label": "Now playing",

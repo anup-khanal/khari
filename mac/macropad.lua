@@ -69,6 +69,9 @@ local BUILTINS = {
     runShell([[osascript -e 'tell app "System Events" to tell appearance preferences to set dark mode to not dark mode']])
   end },
   reload = { action = function() hs.timer.doAfter(0.3, function() M.reloadConfig() end) end },
+  -- Opens the apps themselves, which works even where the keyboard shortcut doesn't.
+  mission_control = { action = function() hs.execute("open -b com.apple.exposelauncher") end },
+  app_grid = { action = function() hs.execute("open -b com.apple.apps.launcher") end },
 }
 
 ---------------------------------------------------------------------------
@@ -247,7 +250,15 @@ local function actionFor(spec)
   if t == "app" then
     return function() local p = appPath(spec.app or ""); if p then hs.application.launchOrFocus(p) end end
   elseif t == "keys" then
-    return function() hs.eventtap.keyStroke(spec.mods or {}, spec.key or "", 0) end
+    -- A real keyboard marks arrow keys with the fn flag, and macOS ignores system
+    -- shortcuts like ⌃↑ (Mission Control) or ⌃← (previous desktop) without it.
+    local mods = spec.mods or {}
+    local key = spec.key or ""
+    if key == "up" or key == "down" or key == "left" or key == "right" then
+      mods = { table.unpack(mods) }
+      mods[#mods + 1] = "fn"
+    end
+    return function() hs.eventtap.keyStroke(mods, key, 0) end
   elseif t == "media" then
     return function() mediaKey(spec.key or "PLAY") end
   elseif t == "text" then
@@ -374,63 +385,123 @@ local function nowPlayingTap()
   else mediaKey("PLAY") end
 end
 
--- Next meeting -------------------------------------------------------------
+-- Meetings ------------------------------------------------------------------
 -- From "Khari Calendar.app" (built by install.sh from macropad/calendar.swift): a
 -- tiny background app, because macOS won't give Hammerspoon itself calendar access.
+-- It lists today's and tomorrow's events from every account in the Calendar app.
 local CAL_APP = M.dir .. "/Khari Calendar.app"
-local calendar = { at = 0 }
+local calendar = { at = 0 } -- events, error, at (when read)
 
 local function refreshCalendar()
   if calendar.task or not hs.fs.attributes(CAL_APP) then return end
   local out = os.tmpname()
   calendar.task = hs.task.new("/usr/bin/open", function()
     calendar.task = nil
-    local ok, data = pcall(hs.json.decode, readFile(out) or "")
+    local raw = readFile(out) or ""
     os.remove(out)
-    if ok and type(data) == "table" then calendar.event, calendar.at = data, os.time() end
-    for _, w in pairs(widgets) do if w.kind == "meeting" then w.next = 0 end end
+    if raw:match("^%s*{") then
+      local ok, data = pcall(hs.json.decode, raw)
+      if ok and type(data) == "table" then
+        calendar.events, calendar.error, calendar.at = data.events or {}, data.error, os.time()
+      end
+    end
+    for _, w in pairs(widgets) do if w.kind == "meeting" or w.kind == "agenda" then w.next = 0 end end
   end, { "-g", "-j", "-W", "--stdout", out, CAL_APP })
   calendar.task:start()
 end
 
+-- Re-reads the calendar every 5 minutes; returns the events, or nil and a reason.
+local function calendarEvents()
+  if os.time() - calendar.at > 300 then refreshCalendar() end
+  if not hs.fs.attributes(CAL_APP) then return nil, "Not set up", "Run install.sh again" end
+  if calendar.error then return nil, "No access", "Allow Khari Calendar in Privacy" end
+  if not calendar.events then return nil, "Checking…", "" end
+  return calendar.events
+end
+
+local function sameDay(a, b) return os.date("%Y%m%d", a) == os.date("%Y%m%d", b) end
+
+-- The meeting going on now, or the next one.
+local function nextEvent(events)
+  local now = os.time()
+  for _, e in ipairs(events) do
+    if e["end"] > now then return e end
+  end
+end
+
 local function meeting(w)
-  if os.time() - calendar.at > 300 or (calendar.event and calendar.event["end"] and os.time() > calendar.event["end"]) then
-    refreshCalendar()
-  end
-  local e = calendar.event
   local base = { title = w.label, icon = w.icon, image = "" }
-  if not hs.fs.attributes(CAL_APP) then
-    base.value, base.detail, base.progress = "Not set up", "Run install.sh again", -1
-  elseif not e then
-    base.value, base.detail, base.progress = "Checking…", "", -1
-  elseif e.error then
-    base.value, base.detail, base.progress = "No access", "Allow Khari Calendar in Privacy", -1
-  elseif not e.title then
-    base.value, base.detail, base.progress = "No meetings", "Nothing else today or tomorrow", -1
-  else
-    local now = os.time()
-    base.value = e.title
-    if now >= e.start then
-      base.detail = "Now · until " .. clockText(e["end"])
-      base.progress = math.floor((now - e.start) * 100 / math.max(1, e["end"] - e.start))
-    else
-      local mins = math.ceil((e.start - now) / 60)
-      local when
-      if os.date("%Y%m%d", e.start) ~= os.date("%Y%m%d", now) then when = "Tomorrow " .. clockText(e.start)
-      elseif mins < 60 then when = "in " .. mins .. " min · " .. clockText(e.start)
-      else when = clockText(e.start) end
-      base.detail, base.progress = when, -1
-    end
-    if e.url and e.url ~= "" then base.detail = base.detail .. " · Tap to join" end
+  local events, why, hint = calendarEvents()
+  if not events then
+    base.value, base.detail, base.progress = why, hint, -1
+    return base
   end
+  local e = nextEvent(events)
+  local now = os.time()
+  if not e then
+    base.value, base.detail, base.progress = "No meetings", "Nothing else today or tomorrow", -1
+    return base
+  end
+  base.value = e.title
+  if now >= e.start then
+    base.detail = "Now · until " .. clockText(e["end"])
+    base.progress = math.floor((now - e.start) * 100 / math.max(1, e["end"] - e.start))
+  else
+    local mins = math.ceil((e.start - now) / 60)
+    if not sameDay(e.start, now) then base.detail = "Tomorrow " .. clockText(e.start)
+    elseif mins < 60 then base.detail = "in " .. mins .. " min · " .. clockText(e.start)
+    else base.detail = clockText(e.start) end
+    base.progress = -1
+  end
+  if (e.location or "") ~= "" then base.detail = base.detail .. " · " .. e.location end
+  if (e.url or "") ~= "" and w.span >= 2 then base.detail = base.detail .. " · Tap to join" end
   return base
 end
 
+-- Today's meetings: the rest of today, one per line ("Now" for the current one).
+local function agenda(w)
+  local base = { title = w.label, icon = w.icon, image = "", list = "" }
+  local events, why, hint = calendarEvents()
+  if not events then
+    base.value, base.detail, base.progress = why, hint, -1
+    return base
+  end
+  local now = os.time()
+  local left, total = {}, 0
+  for _, e in ipairs(events) do
+    if sameDay(e.start, now) then
+      total = total + 1
+      if e["end"] > now then left[#left + 1] = e end
+    end
+  end
+  if #left == 0 then
+    base.value = total > 0 and "All done today" or "No meetings today"
+    local first = nil
+    for _, e in ipairs(events) do if not sameDay(e.start, now) then first = e; break end end
+    base.detail = first and ("Tomorrow from " .. clockText(first.start)) or "Nothing tomorrow either"
+    base.progress = -1
+    return base
+  end
+  base.title = string.format("%s · %d left", w.label, #left)
+  local lines = {}
+  for i = 1, math.min(3, #left) do
+    local e = left[i]
+    local when = now >= e.start and "Now" or clockText(e.start)
+    local line = when .. "   " .. e.title
+    if w.span >= 3 and (e.location or "") ~= "" then line = line .. " · " .. e.location end
+    lines[#lines + 1] = line
+  end
+  if #left > 3 then lines[3] = lines[3] .. string.format("  (+%d)", #left - 3) end
+  base.list = table.concat(lines, "\n")
+  return base
+end
+
+-- Tap: join the current or next meeting's video call, or open Calendar.
 local function meetingTap()
-  local e = calendar.event
-  if e and e.url and e.url ~= "" then hs.urlevent.openURL(e.url)
+  local e = calendar.events and nextEvent(calendar.events)
+  if e and (e.url or "") ~= "" then hs.urlevent.openURL(e.url)
   else hs.application.launchOrFocus("Calendar") end
-  refreshCalendar()
+  calendar.at = 0
 end
 
 -- Mac stats ----------------------------------------------------------------
@@ -538,6 +609,7 @@ end
 local KINDS = {
   now_playing = { label = "Now playing", icon = "music_note", color = "#FF375F", span = 2, every = 2, data = nowPlaying, tap = nowPlayingTap },
   meeting = { label = "Next meeting", icon = "calendar_month", color = "#0A84FF", span = 2, every = 20, data = meeting, tap = meetingTap },
+  agenda = { label = "Today", icon = "calendar_month", color = "#0A84FF", span = 2, every = 20, data = agenda, tap = meetingTap },
   stats = { label = "This Mac", icon = "bolt", color = "#30D158", span = 2, every = 3, data = stats, tap = function() hs.application.launchOrFocus("Activity Monitor") end },
   timer = { label = "Timer", icon = "timer", color = "#FF9F0A", span = 1, every = 1, data = timer, tap = timerTap },
   custom = { label = "Custom", icon = "star", color = "#BF5AF2", span = 1, every = 1, data = custom, tap = customTap },
@@ -550,7 +622,8 @@ function newWidget(id, b, spec)
   local old = widgets[id]
   local w = {
     id = id, kind = kind, spec = spec, label = (b.label and b.label ~= "") and b.label or k.label,
-    icon = b.icon or k.icon, color = b.color or k.color, span = (b.span == 2 or (b.span == nil and k.span == 2)) and 2 or 1,
+    icon = b.icon or k.icon, color = b.color or k.color,
+    span = math.max(1, math.min(3, math.floor(tonumber(b.span) or k.span))),
     next = 0, endsAt = old and old.kind == kind and old.endsAt or nil,
   }
   w.tap = function() k.tap(w); M.updateWidgets() end
