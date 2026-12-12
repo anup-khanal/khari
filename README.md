@@ -17,9 +17,11 @@ you're muted.
 
 ![Main page](docs/screenshots/page1.png)
 
-| Apps | Edit | System |
-|---|---|---|
-| ![Apps](docs/screenshots/page2.png) | ![Edit](docs/screenshots/page3.png) | ![System](docs/screenshots/page4.png) |
+| Apps | Edit |
+|---|---|
+| ![Apps](docs/screenshots/page2.png) | ![Edit](docs/screenshots/page3.png) |
+| **System** | **Widgets** |
+| ![System](docs/screenshots/page4.png) | ![Widgets](docs/screenshots/page5.png) |
 
 *Screenshots taken from the board itself (`tools/screenshot.py`).*
 
