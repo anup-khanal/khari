@@ -33,6 +33,7 @@ you're muted.
   - run a shell command
   - run an item from the Shortcuts app
   - use built-in Mac controls
+- **Widgets:** live tiles, 1 or 2 buttons wide, for what's playing, your next meeting, CPU and memory, a timer, or the output of any shell command.
 - **Toggles** for the mic and sound mute light up while they're on and follow changes you make on the Mac.
 - **Header:** the time and date, the weather (from [Open-Meteo](https://open-meteo.com), no API key), and an optional logo.
 - **Layout lives on the Mac.** To change buttons, edit a JSON file. You don't need to reflash the board.
@@ -117,6 +118,28 @@ After editing it, choose **Send layout to board again** from the खरी menu.
 
 Toggles (`mic`, `sound`) also take `sub_active` and `icon_active`, which show while they're on.
 
+**Widgets**
+
+A button whose action is `{"type": "widget", "kind": …}` is a live tile. `span` sets its width: 1 or 2 buttons. A page holds 15 slots, and a wide widget uses 2.
+
+| `kind` | Fields | Shows | Tap |
+|---|---|---|---|
+| `now_playing` | | Song and artist from Music or Spotify, with a progress bar and album art when 2 wide | Play / pause |
+| `meeting` | | Your next event today or tomorrow, and how soon it starts | Joins its Zoom, Meet, Teams or Webex link, or opens Calendar |
+| `stats` | | CPU, memory and battery | Opens Activity Monitor |
+| `timer` | `minutes` (default 25) | A countdown; your Mac chimes when it ends | Start / stop |
+| `custom` | `command`, `interval` (seconds, default 60), `tap` (optional command) | Your command's output: line 1 big, line 2 under it, line 3 a number from 0 to 100 for a bar. Or JSON: `{"value", "detail", "progress"}` | Runs `tap`, or refreshes |
+
+`meeting` reads your calendar through *Khari Calendar.app*, a tiny background app that `install.sh` builds from `mac/macropad/calendar.swift` (it needs `swiftc` from the Xcode command line tools). macOS asks once to let it see your calendars. It's a separate app because macOS won't give Hammerspoon itself calendar access.
+
+A custom widget that shows free disk space:
+
+```json
+{ "label": "Disk", "icon": "save", "span": 2,
+  "action": { "type": "widget", "kind": "custom", "interval": 300,
+    "command": "df -h /System/Volumes/Data | awk 'NR==2{print $4\" free\"; print \"of \"$2; sub(\"%\",\"\",$5); print $5}'" } }
+```
+
 ## Protocol (JSON over WebSocket)
 | Direction | Message |
 |---|---|
@@ -126,6 +149,7 @@ Toggles (`mic`, `sound`) also take `sub_active` and `icon_active`, which show wh
 | Mac → board | `{"type":"layout","pages":[…],"logo":"logo:/path","also":[…]}`: the reply to hello. `also` bundles the time, weather and button states. |
 | Mac → board | `{"type":"state","states":{"mic":true}}` (lights buttons up) |
 | Mac → board | `{"type":"image","key":…,"part":1,"parts":3,"data":…}`: base64 32-bit BMP, sent in parts because the board drops messages over 15 KB |
+| Mac → board | `{"type":"widget","id":…,"title","icon","value","detail","progress","image"}`: live data for a widget tile; any field can be left out |
 | Mac → board | `{"type":"time",…}`, `{"type":"weather",…}`, `{"type":"toast","text":"…"}` |
 
 ## Screenshots and debugging

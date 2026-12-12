@@ -12,6 +12,17 @@ cp $here/macropad/config.default.json $hs_dir/macropad/
 for f in configurator.html Inter.ttf MaterialSymbolsRounded.ttf; do
   if [[ -f $here/macropad/$f ]]; then cp $here/macropad/$f $hs_dir/macropad/; fi
 done
+# The "Next meeting" widget reads your calendar through a tiny background app, since
+# macOS won't give Hammerspoon calendar access. Needs the Xcode command line tools.
+if command -v swiftc >/dev/null; then
+  app=$hs_dir/macropad/Khari\ Calendar.app
+  mkdir -p $app/Contents/MacOS
+  swiftc -O $here/macropad/calendar.swift -o $app/Contents/MacOS/khari-calendar
+  cp $here/macropad/calendar-Info.plist $app/Contents/Info.plist
+  codesign --force -s - $app >/dev/null 2>&1 || true
+else
+  echo "swiftc not found: the Next meeting widget needs it (xcode-select --install)."
+fi
 if ! grep -q 'require("macropad")' $hs_dir/init.lua 2>/dev/null; then
   echo 'macropad = require("macropad")' >> $hs_dir/init.lua
 fi

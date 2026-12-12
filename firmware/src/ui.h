@@ -15,7 +15,8 @@ void ui_toast(const char* text);
 
 // Replaces all pages/buttons. `pages` is the "pages" array of a layout message:
 // [{ "name", "buttons": [{ "id", "label", "sub", "sub_active", "icon",
-//    "icon_active", "image", "color", "toggle" }] }]
+//    "icon_active", "image", "color", "toggle", "widget", "span" }] }]
+// A button with "widget": true is a live tile ("span" 1 or 2 buttons wide) filled by ui_set_widget.
 void ui_apply_layout(JsonArrayConst pages);
 
 // Logo at the top left of the header: an image key (see images.h), or "" for none.
@@ -33,6 +34,10 @@ void ui_set_time(int64_t utc_epoch, int32_t offset_s, bool h24);
 // Weather next to the clock. icon is a Material Symbols name, color "#RRGGBB",
 // temp e.g. "72°", detail e.g. "Partly cloudy · H 75° L 60°". Empty temp hides it.
 void ui_set_weather(const char* icon, const char* color, const char* temp, const char* detail);
+
+// Live data for a widget tile. Any of: "title", "icon", "value" (big text, shrinks to
+// fit), "detail", "progress" (0-100, or -1 to hide the bar), "image" (key, "" for none).
+void ui_set_widget(const char* id, JsonObjectConst data);
 
 // Debug: switch to the next page (wraps around), as a swipe would.
 void ui_debug_next_page();

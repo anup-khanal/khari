@@ -9,3 +9,4 @@ tools/fonts/build/
 mac/macropad/configurator.html
 mac/macropad/Inter.ttf
 mac/macropad/MaterialSymbolsRounded.ttf
+__pycache__/

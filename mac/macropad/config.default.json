@@ -461,6 +461,69 @@
           }
         }
       ]
+    },
+    {
+      "name": "Widgets",
+      "buttons": [
+        {
+          "id": "w_music",
+          "label": "Now playing",
+          "icon": "music_note",
+          "color": "#FF375F",
+          "span": 2,
+          "action": {
+            "type": "widget",
+            "kind": "now_playing"
+          }
+        },
+        {
+          "id": "w_meeting",
+          "label": "Next meeting",
+          "icon": "calendar_month",
+          "color": "#0A84FF",
+          "span": 2,
+          "action": {
+            "type": "widget",
+            "kind": "meeting"
+          }
+        },
+        {
+          "id": "w_timer",
+          "label": "Timer",
+          "icon": "timer",
+          "color": "#FF9F0A",
+          "span": 1,
+          "action": {
+            "type": "widget",
+            "kind": "timer",
+            "minutes": 25
+          }
+        },
+        {
+          "id": "w_stats",
+          "label": "This Mac",
+          "icon": "bolt",
+          "color": "#30D158",
+          "span": 2,
+          "action": {
+            "type": "widget",
+            "kind": "stats"
+          }
+        },
+        {
+          "id": "w_disk",
+          "label": "Disk",
+          "icon": "save",
+          "color": "#BF5AF2",
+          "span": 2,
+          "action": {
+            "type": "widget",
+            "kind": "custom",
+            "interval": 300,
+            "command": "df -h /System/Volumes/Data | awk 'NR==2{print $4\" free\"; print \"of \"$2\" · \"$5\" used\"; sub(\"%\",\"\",$5); print $5}'"
+          }
+        }
+      ]
     }
   ]
 }

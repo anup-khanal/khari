@@ -163,6 +163,7 @@ local function headerBackground(y)
 end
 
 local imageCache = {}
+local artImages = {} -- "art:<n>" -> hs.image (album art for widgets)
 
 -- Keys: "app:<name>", "file:<path>" (tile pictures), "logo:<path>".
 local function imageFor(key)
@@ -175,6 +176,16 @@ local function imageFor(key)
   elseif kind == "file" then
     local img = hs.image.imageFromPath(value)
     b64 = img and encodeForBoard(img, M.iconSize, M.iconSize)
+  elseif kind == "art" then
+    -- Album art on a widget tile: flattened onto the tile's glass, which runs from
+    -- 0x26272C to 0x18181B over 112 rows; the art starts at row 12.
+    local img = artImages[key]
+    b64 = img and encodeForBoard(img, 88, 88, function(y)
+      local t = (12 + y) / 111
+      local function mix(a, b) return math.floor(a + (b - a) * t + 0.5) end
+      return mix(0x26, 0x18), mix(0x27, 0x18), mix(0x2C, 0x1B)
+    end)
+    if not b64 then return nil end
   elseif kind == "logo" then
     local img = hs.image.imageFromPath(value)
     if img then
@@ -254,11 +265,327 @@ local function actionFor(spec)
   return function() end
 end
 
+local encode, send, newWidget -- defined below
+
+---------------------------------------------------------------------------
+-- Widgets: live tiles. A button whose action is { type = "widget", kind = ... }
+-- shows data the Mac keeps sending: { title, icon, value, detail, progress (0-100,
+-- -1 for no bar), image (picture key, "" for none) }. Kinds: now_playing, meeting,
+-- stats, timer, custom.
+---------------------------------------------------------------------------
+local widgets = {}   -- id -> widget (see newWidget)
+local artCount = 0
+local function sendWidget(t) send(t) end
+
+M.h24 = false
+local function clockText(t)
+  if M.h24 then return os.date("%H:%M", t) end
+  return (os.date("%I:%M %p", t):gsub("^0", ""))
+end
+
+local function osa(script)
+  local ok, result = hs.osascript.applescript(script)
+  return ok and result or nil
+end
+
+-- Now playing (Music or Spotify) ------------------------------------------
+local PLAYERS = {
+  { app = "Music", bundle = "com.apple.Music", msDuration = false },
+  { app = "Spotify", bundle = "com.spotify.client", msDuration = true },
+}
+
+local function playerInfo(p)
+  if not hs.application.get(p.bundle) then return nil end
+  local r = osa(string.format([[
+    tell application "%s"
+      if player state is stopped then return ""
+      set t to current track
+      return (player state as text) & linefeed & (name of t) & linefeed & (artist of t) & linefeed & (player position as text) & linefeed & ((duration of t) as text)
+    end tell]], p.app))
+  if not r or r == "" then return nil end
+  local state, name, artist, pos, dur = r:match("^(.-)\n(.-)\n(.-)\n(.-)\n(.*)$")
+  if not state then return nil end
+  pos = tonumber((pos:gsub(",", "."))) or 0
+  dur = tonumber((dur:gsub(",", "."))) or 0
+  if p.msDuration then dur = dur / 1000 end
+  return { player = p, playing = state == "playing", name = name, artist = artist, pos = pos, dur = dur }
+end
+
+local function currentPlayer()
+  local paused
+  for _, p in ipairs(PLAYERS) do
+    local info = playerInfo(p)
+    if info and info.playing then return info end
+    paused = paused or info
+  end
+  return paused
+end
+
+-- Album art, fetched once per track; the board keeps only the latest few.
+local function fetchArt(w, info)
+  local track = info.player.app .. "\0" .. info.name .. "\0" .. info.artist
+  if w.artTrack == track then return end
+  w.artTrack, w.art = track, ""
+  local function got(img)
+    if not img or w.artTrack ~= track then return end
+    artCount = artCount + 1
+    local key = "art:" .. artCount
+    artImages[key] = img
+    artImages["art:" .. (artCount - 4)] = nil
+    w.art = key
+    w.next = 0 -- show it now
+  end
+  if info.player.app == "Spotify" then
+    local url = osa('tell application "Spotify" to return artwork url of current track')
+    if url and url:match("^https://") then hs.image.imageFromURL(url, got) end
+  else
+    local path = os.tmpname()
+    local ok = osa(string.format([[
+      tell application "Music" to set d to raw data of artwork 1 of current track
+      set f to open for access (POSIX file "%s") with write permission
+      set eof f to 0
+      write d to f
+      close access f
+      return "ok"]], path))
+    if ok then got(hs.image.imageFromPath(path)) end
+    os.remove(path)
+  end
+end
+
+local function nowPlaying(w)
+  local info = currentPlayer()
+  if not info then
+    w.artTrack = nil
+    return { title = w.label, value = "Nothing playing", detail = "Music or Spotify", progress = -1, image = "",
+             icon = w.icon }
+  end
+  if w.span == 2 then fetchArt(w, info) end
+  local pct = info.dur > 0 and math.floor(info.pos * 100 / info.dur) or -1
+  return {
+    title = info.player.app .. (info.playing and "" or " · Paused"),
+    value = info.name, detail = info.artist, progress = pct, image = w.span == 2 and (w.art or "") or "",
+    icon = info.playing and w.icon or "pause",
+  }
+end
+
+local function nowPlayingTap()
+  local info = currentPlayer()
+  if info then osa(string.format('tell application "%s" to playpause', info.player.app))
+  else mediaKey("PLAY") end
+end
+
+-- Next meeting -------------------------------------------------------------
+-- From "Khari Calendar.app" (built by install.sh from macropad/calendar.swift): a
+-- tiny background app, because macOS won't give Hammerspoon itself calendar access.
+local CAL_APP = M.dir .. "/Khari Calendar.app"
+local calendar = { at = 0 }
+
+local function refreshCalendar()
+  if calendar.task or not hs.fs.attributes(CAL_APP) then return end
+  local out = os.tmpname()
+  calendar.task = hs.task.new("/usr/bin/open", function()
+    calendar.task = nil
+    local ok, data = pcall(hs.json.decode, readFile(out) or "")
+    os.remove(out)
+    if ok and type(data) == "table" then calendar.event, calendar.at = data, os.time() end
+    for _, w in pairs(widgets) do if w.kind == "meeting" then w.next = 0 end end
+  end, { "-g", "-j", "-W", "--stdout", out, CAL_APP })
+  calendar.task:start()
+end
+
+local function meeting(w)
+  if os.time() - calendar.at > 300 or (calendar.event and calendar.event["end"] and os.time() > calendar.event["end"]) then
+    refreshCalendar()
+  end
+  local e = calendar.event
+  local base = { title = w.label, icon = w.icon, image = "" }
+  if not hs.fs.attributes(CAL_APP) then
+    base.value, base.detail, base.progress = "Not set up", "Run install.sh again", -1
+  elseif not e then
+    base.value, base.detail, base.progress = "Checking…", "", -1
+  elseif e.error then
+    base.value, base.detail, base.progress = "No access", "Allow Khari Calendar in Privacy", -1
+  elseif not e.title then
+    base.value, base.detail, base.progress = "No meetings", "Nothing else today or tomorrow", -1
+  else
+    local now = os.time()
+    base.value = e.title
+    if now >= e.start then
+      base.detail = "Now · until " .. clockText(e["end"])
+      base.progress = math.floor((now - e.start) * 100 / math.max(1, e["end"] - e.start))
+    else
+      local mins = math.ceil((e.start - now) / 60)
+      local when
+      if os.date("%Y%m%d", e.start) ~= os.date("%Y%m%d", now) then when = "Tomorrow " .. clockText(e.start)
+      elseif mins < 60 then when = "in " .. mins .. " min · " .. clockText(e.start)
+      else when = clockText(e.start) end
+      base.detail, base.progress = when, -1
+    end
+    if e.url and e.url ~= "" then base.detail = base.detail .. " · Tap to join" end
+  end
+  return base
+end
+
+local function meetingTap()
+  local e = calendar.event
+  if e and e.url and e.url ~= "" then hs.urlevent.openURL(e.url)
+  else hs.application.launchOrFocus("Calendar") end
+  refreshCalendar()
+end
+
+-- Mac stats ----------------------------------------------------------------
+local lastTicks
+local function cpuPercent()
+  local t = hs.host.cpuUsageTicks().overall
+  local busy, total = t.user + t.system + t.nice, t.user + t.system + t.nice + t.idle
+  local pct = 0
+  if lastTicks and total > lastTicks.total then
+    pct = math.floor((busy - lastTicks.busy) * 100 / (total - lastTicks.total) + 0.5)
+  end
+  lastTicks = { busy = busy, total = total }
+  return pct
+end
+
+local function stats(w)
+  local cpu = cpuPercent()
+  local vm = hs.host.vmStat()
+  local used = (vm.pagesActive + vm.pagesWiredDown + (vm.pagesUsedByVMCompressor or 0)) * vm.pageSize
+  local mem = math.floor(used * 100 / vm.memSize + 0.5)
+  local detail = "Memory " .. mem .. "%"
+  local batt = hs.battery.percentage()
+  if batt and batt ~= batt then batt = nil end -- no battery (a desktop Mac) reports NaN
+  if batt then
+    detail = detail .. " · Battery " .. math.floor(batt + 0.5) .. "%" .. (hs.battery.isCharging() and "+" or "")
+  end
+  if w.span == 1 then detail = "Mem " .. mem .. "%" .. (batt and (" · " .. math.floor(batt + 0.5) .. "%") or "") end
+  return { title = w.label, icon = w.icon, value = "CPU " .. cpu .. "%", detail = detail, progress = cpu, image = "" }
+end
+
+-- Timer --------------------------------------------------------------------
+local function timer(w)
+  local total = (tonumber(w.spec.minutes) or 25) * 60
+  local base = { title = w.label, icon = w.icon, image = "" }
+  if not w.endsAt then
+    base.value = string.format("%02d:00", total // 60)
+    base.detail, base.progress = "Tap to start", -1
+    return base
+  end
+  local left = w.endsAt - os.time()
+  if left <= 0 then
+    w.endsAt = nil
+    hs.sound.getByName("Glass"):play()
+    hs.notify.new({ title = "Khari", informativeText = (w.label or "Timer") .. " is done" }):send()
+    sendWidget({ type = "toast", text = (w.label or "Timer") .. " is done" })
+    return timer(w)
+  end
+  base.value = string.format("%02d:%02d", left // 60, left % 60)
+  base.detail = "Ends " .. clockText(w.endsAt) .. " · tap to stop"
+  base.progress = math.floor(left * 100 / total)
+  return base
+end
+
+local function timerTap(w)
+  if w.endsAt then w.endsAt = nil
+  else w.endsAt = os.time() + (tonumber(w.spec.minutes) or 25) * 60 end
+  w.next = 0
+end
+
+-- Custom: a shell command's output ----------------------------------------
+local function runCustom(w)
+  if w.task or (w.spec.command or "") == "" then return end
+  w.task = hs.task.new(os.getenv("SHELL") or "/bin/zsh", function(code, out)
+    w.task = nil
+    out = out or ""
+    local d
+    local ok, j = pcall(hs.json.decode, out)
+    if ok and type(j) == "table" then
+      d = { value = tostring(j.value or ""), detail = tostring(j.detail or ""), progress = tonumber(j.progress) or -1 }
+    else
+      local lines = {}
+      for line in (out .. "\n"):gmatch("(.-)\r?\n") do lines[#lines + 1] = line end
+      d = { value = lines[1] or "", detail = lines[2] or "", progress = tonumber(lines[3] or "") or -1 }
+      if code ~= 0 and d.value == "" then d.value, d.detail = "Error", "Exit code " .. tostring(code) end
+    end
+    d.progress = math.max(-1, math.min(100, math.floor(d.progress)))
+    w.result = d
+    w.next = 0
+  end, { "-l", "-c", w.spec.command })
+  w.task:start()
+end
+
+local function custom(w)
+  local base = { title = w.label, icon = w.icon, image = "" }
+  if (w.spec.command or "") == "" then
+    base.value, base.detail, base.progress = "–", "Set a command", -1
+    return base
+  end
+  local now = os.time()
+  if not w.ranAt or now - w.ranAt >= math.max(2, tonumber(w.spec.interval) or 60) then
+    w.ranAt = now
+    runCustom(w)
+  end
+  local r = w.result or { value = "…", detail = "", progress = -1 }
+  base.value, base.detail, base.progress = r.value, r.detail, r.progress
+  return base
+end
+
+local function customTap(w)
+  if (w.spec.tap or "") ~= "" then runShell(w.spec.tap) end
+  w.ranAt = nil
+  w.next = 0
+end
+
+local KINDS = {
+  now_playing = { label = "Now playing", icon = "music_note", color = "#FF375F", span = 2, every = 2, data = nowPlaying, tap = nowPlayingTap },
+  meeting = { label = "Next meeting", icon = "calendar_month", color = "#0A84FF", span = 2, every = 20, data = meeting, tap = meetingTap },
+  stats = { label = "This Mac", icon = "bolt", color = "#30D158", span = 2, every = 3, data = stats, tap = function() hs.application.launchOrFocus("Activity Monitor") end },
+  timer = { label = "Timer", icon = "timer", color = "#FF9F0A", span = 1, every = 1, data = timer, tap = timerTap },
+  custom = { label = "Custom", icon = "star", color = "#BF5AF2", span = 1, every = 1, data = custom, tap = customTap },
+}
+
+-- A widget for button `b` (keeps a running timer across config reloads).
+function newWidget(id, b, spec)
+  local kind = KINDS[spec.kind] and spec.kind or "custom"
+  local k = KINDS[kind]
+  local old = widgets[id]
+  local w = {
+    id = id, kind = kind, spec = spec, label = (b.label and b.label ~= "") and b.label or k.label,
+    icon = b.icon or k.icon, color = b.color or k.color, span = (b.span == 2 or (b.span == nil and k.span == 2)) and 2 or 1,
+    next = 0, endsAt = old and old.kind == kind and old.endsAt or nil,
+  }
+  w.tap = function() k.tap(w); M.updateWidgets() end
+  widgets[id] = w
+  return w
+end
+
+-- Sends each widget's data when it's due and has changed.
+function M.updateWidgets(force)
+  local now = hs.timer.secondsSinceEpoch()
+  for id, w in pairs(widgets) do
+    if force or now >= w.next then
+      w.next = now + KINDS[w.kind].every
+      local ok, d = pcall(KINDS[w.kind].data, w)
+      if ok and d then
+        d.type, d.id = "widget", id
+        local enc = encode(d)
+        if enc ~= w.lastSent then
+          w.lastSent, w.data = enc, d
+          sendWidget(d)
+        end
+      elseif not ok then
+        print("khari widget " .. id .. ": " .. tostring(d))
+      end
+    end
+  end
+end
+
 local byId, visiblePages, lastStates = {}, {}, {}
 
 -- Turns the config into board buttons; app buttons for apps that aren't installed are left out.
 local function buildPages()
   byId, visiblePages = {}, {}
+  local previous = widgets
+  widgets = {}
   for pi, p in ipairs(M.config.pages or {}) do
     local buttons = {}
     for bi, b in ipairs(p.buttons or {}) do
@@ -266,7 +593,16 @@ local function buildPages()
       local entry = nil
       local id = b.id or string.format("p%db%d", pi, bi)
       local image = (b.image and b.image ~= "") and ("file:" .. b.image) or nil
-      if spec.type == "app" then
+      if spec.type == "widget" then
+        widgets = widgets or {}
+        local saved = widgets
+        widgets = previous                      -- so newWidget can keep a running timer
+        local wd = newWidget(id, b, spec)
+        widgets = saved
+        widgets[id] = wd
+        entry = { id = id, label = wd.label, icon = wd.icon, color = wd.color, widget = true, span = wd.span,
+                  action = wd.tap }
+      elseif spec.type == "app" then
         if appPath(spec.app or "") then
           entry = { id = id, label = (b.label and b.label ~= "") and b.label or spec.app, sub = b.sub,
                     icon = b.icon or "apps", image = image or ("app:" .. spec.app), color = b.color }
@@ -276,7 +612,7 @@ local function buildPages()
                   icon_active = b.icon_active, image = image, color = b.color }
       end
       if entry then
-        entry.action, entry.state = actionFor(spec)
+        if not entry.widget then entry.action, entry.state = actionFor(spec) end
         buttons[#buttons + 1] = entry
         byId[id] = entry
       end
@@ -288,7 +624,7 @@ end
 ---------------------------------------------------------------------------
 -- Messages to the board
 ---------------------------------------------------------------------------
-local function encode(t) return hs.json.encode(t) end
+function encode(t) return hs.json.encode(t) end
 
 local function currentStates()
   local states = {}
@@ -306,6 +642,7 @@ local function timeMessage()
   local localT, utcT = os.date("*t", now), os.date("!*t", now)
   utcT.isdst = localT.isdst
   local out = hs.execute("defaults read -g AppleICUForce24HourTime 2>/dev/null")
+  M.h24 = (out or ""):match("1") ~= nil
   return {
     type = "time", epoch = now, offset = math.floor(os.difftime(os.time(localT), os.time(utcT))),
     h24 = (out or ""):match("1") ~= nil,
@@ -323,6 +660,7 @@ local function layoutMessage()
       buttons[#buttons + 1] = {
         id = b.id, label = b.label, sub = b.sub, sub_active = b.sub_active, icon = b.icon,
         icon_active = b.icon_active, image = b.image, color = b.color, toggle = b.state ~= nil,
+        widget = b.widget, span = b.widget and b.span or nil,
       }
     end
     pages[#pages + 1] = { name = p.name, buttons = buttons }
@@ -331,10 +669,17 @@ local function layoutMessage()
   lastStates = currentStates()
   local also = { timeMessage(), { type = "state", states = lastStates } }
   if M.weather then also[#also + 1] = M.weather end
+  for id, w in pairs(widgets) do
+    if not w.data then
+      local ok, d = pcall(KINDS[w.kind].data, w)
+      if ok and d then d.type, d.id = "widget", id; w.data, w.lastSent = d, encode(d) end
+    end
+    if w.data then also[#also + 1] = w.data end
+  end
   return { type = "layout", pages = pages, logo = (logo and logo ~= "") and ("logo:" .. logo) or "", also = also }
 end
 
-local function send(t)
+function send(t)
   if M.server then pcall(function() M.server:send(encode(t)) end) end
 end
 
@@ -555,7 +900,8 @@ end
 
 function M.configure()
   if M.web then
-    M.web:show():bringToFront(true)
+    M.web:show():bringToFront()
+    M.web:hswindow():focus()
     return
   end
   local uc = hs.webview.usercontent.new("mp")
@@ -587,8 +933,9 @@ function M.configure()
       if action == "closing" and M.web == wv then M.web = nil end
     end)
     :url("file://" .. M.dir .. "/configurator.html")
+    :level(hs.drawing.windowLevels.normal) -- an ordinary window, not always on top
     :show()
-    :bringToFront(true)
+    :bringToFront()
   pcall(function() M.web:titleVisibility("hidden") end)
   hs.focus()
 end
@@ -625,6 +972,8 @@ function M.start()
   M.timer = hs.timer.doEvery(1.5, function() M.pushStates(false) end)
   if M.clockTimer then M.clockTimer:stop() end
   M.clockTimer = hs.timer.doEvery(600, function() send(timeMessage()) end)
+  if M.widgetTimer then M.widgetTimer:stop() end
+  M.widgetTimer = hs.timer.doEvery(1, function() M.updateWidgets(false) end)
   if M.weatherTimer then M.weatherTimer:stop() end
   M.weatherTimer = hs.timer.doEvery(M.weatherEvery, function() M.updateWeather(send) end)
   M.updateWeather(send)

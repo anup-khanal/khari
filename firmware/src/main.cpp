@@ -66,6 +66,8 @@ static void handle(JsonObjectConst doc) {
     ui_set_weather(doc["icon"] | "cloud", doc["color"] | "", doc["temp"] | "", doc["detail"] | "");
   } else if (strcmp(type, "time") == 0) {
     ui_set_time(doc["epoch"].as<int64_t>(), doc["offset"] | 0, doc["h24"] | false);
+  } else if (strcmp(type, "widget") == 0) {
+    ui_set_widget(doc["id"] | "", doc);
   } else if (strcmp(type, "toast") == 0) {
     ui_toast(doc["text"] | "");
   }

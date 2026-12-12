@@ -43,7 +43,7 @@ const lv_color_t kGreen = lv_color_hex(0x30D158);
 const lv_color_t kOrange = lv_color_hex(0xFF9F0A);
 const lv_color_t kDefaultTile = lv_color_hex(0x0A84FF);
 
-enum class Kind { App, Action, Toggle };
+enum class Kind { App, Action, Toggle, Widget };
 
 struct Tile {
   std::string id;
@@ -59,6 +59,14 @@ struct Tile {
   std::string sub_off, sub_on;
   lv_color_t color;
   bool active = false;
+  // Widgets: a live tile, 1 or 2 buttons wide, whose text the Mac updates.
+  int span = 1;
+  lv_obj_t* w_title = nullptr;
+  lv_obj_t* w_value = nullptr;
+  lv_obj_t* w_detail = nullptr;
+  lv_obj_t* w_bar = nullptr;
+  lv_obj_t* w_art = nullptr;   // optional picture on the left (album art)
+  std::string art_key;
 };
 
 PressHandler g_on_press = nullptr;
@@ -281,12 +289,128 @@ void on_tile_clicked(lv_event_t* e) {
   if (g_on_press) g_on_press(t->id.c_str());
 }
 
+int tile_width(int span) { return span * kTileW + (span - 1) * kGap; }
+
+// Text column of a widget: right of the art when there is some.
+int widget_text_x(Tile* t) { return t->w_art && !lv_obj_has_flag(t->w_art, LV_OBJ_FLAG_HIDDEN) ? 112 : 14; }
+
+void layout_widget(Tile* t) {
+  const int x = widget_text_x(t);
+  const int w = tile_width(t->span) - x - 14;
+  lv_obj_set_pos(t->glyph, x - 2, 8);
+  lv_obj_set_pos(t->w_title, x + 30, 14);
+  lv_obj_set_width(t->w_title, w - 30);
+  lv_obj_set_pos(t->w_value, x, 42);
+  lv_obj_set_width(t->w_value, w);
+  lv_obj_set_pos(t->w_detail, x, 78);
+  lv_obj_set_width(t->w_detail, w);
+  lv_obj_set_pos(t->w_bar, x, 100);
+  lv_obj_set_width(t->w_bar, w);
+}
+
+// Width of UTF-8 `text` in `font`, from each letter's advance.
+int text_width(const char* text, const lv_font_t* font) {
+  int width = 0;
+  const auto* p = reinterpret_cast<const uint8_t*>(text);
+  while (*p) {
+    uint32_t c = *p++;
+    int extra = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0;
+    if (extra) c &= 0x3F >> extra;
+    while (extra-- && (*p & 0xC0) == 0x80) c = (c << 6) | (*p++ & 0x3F);
+    width += lv_font_get_glyph_width(font, c, 0);
+  }
+  return width;
+}
+
+// Big text when it fits, smaller when it doesn't.
+void set_widget_value(Tile* t, const char* text) {
+  const int w = tile_width(t->span) - widget_text_x(t) - 14;
+  const lv_font_t* font = text_width(text, &inter_semibold_28) <= w ? &inter_semibold_28 : &inter_semibold_17;
+  lv_obj_set_style_text_font(t->w_value, font, 0);
+  lv_obj_set_y(t->w_value, font == &inter_semibold_28 ? 40 : 48);
+  lv_label_set_text(t->w_value, text);
+}
+
+void show_art(Tile* t, const lv_image_dsc_t* dsc) {
+  lv_image_set_src(t->w_art, dsc);
+  lv_obj_remove_flag(t->w_art, LV_OBJ_FLAG_HIDDEN);
+  layout_widget(t);
+  set_widget_value(t, lv_label_get_text(t->w_value));
+}
+
+void set_widget_art(Tile* t, const char* key) {
+  if (t->art_key == key) return;
+  t->art_key = key;
+  if (!*key) {
+    lv_obj_add_flag(t->w_art, LV_OBJ_FLAG_HIDDEN);
+    layout_widget(t);
+    set_widget_value(t, lv_label_get_text(t->w_value));
+    return;
+  }
+  if (const lv_image_dsc_t* dsc = images_get(key)) show_art(t, dsc);
+  else if (images_should_request(key) && g_on_image_request) g_on_image_request(key);
+}
+
+void make_widget(Tile* t, JsonObjectConst b) {
+  lv_obj_t* o = t->obj;
+  t->w_art = lv_image_create(o);
+  lv_obj_remove_flag(t->w_art, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_pos(t->w_art, 12, 12);
+  lv_obj_add_flag(t->w_art, LV_OBJ_FLAG_HIDDEN);
+
+  t->glyph = make_label(o, &icons_28, t->color, t->glyph_off);
+  t->w_title = make_label(o, &inter_medium_13, kTextSecondary, b["label"] | "");
+  lv_label_set_long_mode(t->w_title, LV_LABEL_LONG_MODE_DOTS);
+  t->w_value = make_label(o, &inter_semibold_28, kTextPrimary, "");
+  lv_label_set_long_mode(t->w_value, LV_LABEL_LONG_MODE_DOTS);
+  t->w_detail = make_label(o, &inter_medium_13, kTextSecondary, "");
+  lv_label_set_long_mode(t->w_detail, LV_LABEL_LONG_MODE_DOTS);
+
+  t->w_bar = make_box(o);
+  lv_obj_set_height(t->w_bar, 4);
+  lv_obj_set_style_radius(t->w_bar, 2, 0);
+  lv_obj_set_style_bg_color(t->w_bar, kChipOff, 0);
+  lv_obj_set_style_bg_opa(t->w_bar, LV_OPA_COVER, 0);
+  lv_obj_t* fill = make_box(t->w_bar);
+  lv_obj_set_height(fill, 4);
+  lv_obj_set_style_radius(fill, 2, 0);
+  lv_obj_set_style_bg_color(fill, t->color, 0);
+  lv_obj_set_style_bg_opa(fill, LV_OPA_COVER, 0);
+  lv_obj_add_flag(t->w_bar, LV_OBJ_FLAG_HIDDEN);
+
+  layout_widget(t);
+  set_widget_value(t, "-");
+}
+
+void update_widget(Tile* t, JsonObjectConst d) {
+  if (d["title"].is<const char*>()) lv_label_set_text(t->w_title, d["title"]);
+  if (d["icon"].is<const char*>()) {
+    if (const char* g = glyph(d["icon"])) lv_label_set_text(t->glyph, g);
+  }
+  if (d["image"].is<const char*>()) set_widget_art(t, d["image"]);
+  if (d["value"].is<const char*>()) set_widget_value(t, d["value"]);
+  if (d["detail"].is<const char*>()) lv_label_set_text(t->w_detail, d["detail"]);
+  if (!d["progress"].isNull()) {
+    const int pct = d["progress"] | -1;
+    if (pct < 0) {
+      lv_obj_add_flag(t->w_bar, LV_OBJ_FLAG_HIDDEN);
+    } else {
+      lv_obj_remove_flag(t->w_bar, LV_OBJ_FLAG_HIDDEN);
+      const int w = lv_obj_get_style_width(t->w_bar, LV_PART_MAIN);
+      lv_obj_set_width(lv_obj_get_child(t->w_bar, 0), LV_MAX(4, w * LV_MIN(pct, 100) / 100));
+    }
+  }
+}
+
 void make_tile(lv_obj_t* parent, JsonObjectConst b) {
   auto* t = new Tile();
   t->id = b["id"] | "";
   t->color = parse_color(b["color"] | (const char*)nullptr, kDefaultTile);
   t->image_key = b["image"] | "";
-  t->kind = (b["toggle"] | false) ? Kind::Toggle : !t->image_key.empty() ? Kind::App : Kind::Action;
+  t->kind = (b["widget"] | false) ? Kind::Widget
+            : (b["toggle"] | false) ? Kind::Toggle : !t->image_key.empty() ? Kind::App : Kind::Action;
+  t->span = (t->kind == Kind::Widget && (b["span"] | 1) == 2) ? 2 : 1;
+  if (t->kind == Kind::Widget) t->image_key.clear();
   t->glyph_off = glyph(b["icon"] | (const char*)nullptr);
   if (!t->glyph_off) t->glyph_off = glyph(t->kind == Kind::App ? "apps" : "star");
   t->glyph_on = glyph(b["icon_active"] | (const char*)nullptr);
@@ -294,7 +418,7 @@ void make_tile(lv_obj_t* parent, JsonObjectConst b) {
   t->sub_on = b["sub_active"] | t->sub_off.c_str();
 
   lv_obj_t* o = make_box(parent);
-  lv_obj_set_size(o, kTileW, kTileH);
+  lv_obj_set_size(o, tile_width(t->span), kTileH);
   lv_obj_set_style_radius(o, kRadius, 0);
   lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
   lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_VER, 0);
@@ -308,7 +432,9 @@ void make_tile(lv_obj_t* parent, JsonObjectConst b) {
   t->obj = o;
 
   const char* label_text = b["label"] | t->id.c_str();
-  if (t->kind == Kind::App) {
+  if (t->kind == Kind::Widget) {
+    make_widget(t, b);
+  } else if (t->kind == Kind::App) {
     // Big app icon on top, centered label below (fallback chip until the icon arrives)
     t->chip = make_box(o);
     lv_obj_set_size(t->chip, 60, 60);
@@ -542,7 +668,8 @@ void ui_apply_layout(JsonArrayConst pages) {
 
     int count = 0;
     for (JsonObjectConst b : page["buttons"].as<JsonArrayConst>()) {
-      if (count++ >= kCols * kRows) break;  // one screen per page
+      count += (b["widget"] | false) && (b["span"] | 1) == 2 ? 2 : 1;
+      if (count > kCols * kRows) break;  // one screen per page
       make_tile(p, b);
     }
     g_pages.push_back(p);
@@ -611,6 +738,7 @@ void ui_image_ready(const char* key) {
   if (!g_logo_key.empty() && g_logo_key == key) place_logo(dsc);
   for (auto* t : g_tiles) {
     if (t->image_key == key) show_image(t, dsc);
+    if (t->kind == Kind::Widget && t->art_key == key) show_art(t, dsc);
   }
 }
 
@@ -636,6 +764,12 @@ void ui_set_weather(const char* icon, const char* color, const char* temp, const
   lv_label_set_text(g_wx_temp, temp);
   lv_label_set_text(g_wx_detail, detail ? detail : "");
   if (!detail || !*detail) lv_obj_add_flag(g_wx_detail, LV_OBJ_FLAG_HIDDEN);
+}
+
+void ui_set_widget(const char* id, JsonObjectConst data) {
+  for (auto* t : g_tiles) {
+    if (t->kind == Kind::Widget && t->id == id) update_widget(t, data);
+  }
 }
 
 void ui_debug_next_page() {
