@@ -8,9 +8,13 @@ hs_dir=$HOME/.hammerspoon
 mkdir -p $hs_dir/macropad
 cp $here/macropad.lua $hs_dir/macropad.lua
 cp $here/macropad/config.default.json $hs_dir/macropad/
-# The configurator is optional
-for f in configurator.html Inter.ttf MaterialSymbolsRounded.ttf; do
-  if [[ -f $here/macropad/$f ]]; then cp $here/macropad/$f $hs_dir/macropad/; fi
+# The configurator (खरी > Configure… in the menu bar) and its fonts. The fonts come
+# from tools/fonts/src in the repo, or from macropad/ in a release download.
+cp $here/macropad/configurator.html $hs_dir/macropad/
+for f in Inter.ttf MaterialSymbolsRounded.ttf; do
+  for src in $here/macropad/$f $here/../tools/fonts/src/$f; do
+    if [[ -f $src ]]; then cp $src $hs_dir/macropad/; break; fi
+  done
 done
 # The "Next meeting" widget reads your calendar through a tiny background app, since
 # macOS won't give Hammerspoon calendar access. Needs the Xcode command line tools.

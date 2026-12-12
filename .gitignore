@@ -5,8 +5,7 @@ firmware/include/secrets.h
 # Font build output
 tools/fonts/build/
 
-# Configurator app (not published)
-mac/macropad/configurator.html
+# The configurator's fonts: install.sh copies them from tools/fonts/src
 mac/macropad/Inter.ttf
 mac/macropad/MaterialSymbolsRounded.ttf
 __pycache__/

@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Khari</title>
+<style>
+@font-face { font-family: "Inter"; src: url("Inter.ttf"); font-weight: 100 900; }
+@font-face { font-family: "Symbols"; src: url("MaterialSymbolsRounded.ttf"); }
+
+:root {
+  --bg: #0e0e11;
+  --panel: #17171b;
+  --panel-2: #1f1f24;
+  --line: #2a2a30;
+  --text: #f2f2f4;
+  --muted: #8e8e93;
+  --accent: #0a84ff;
+  --danger: #ff453a;
+  --radius: 10px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--text);
+  font: 500 13px/1.4 "Inter", -apple-system, system-ui, sans-serif;
+  display: grid; grid-template-rows: 52px 1fr; overflow: hidden;
+  -webkit-user-select: none; user-select: none;
+}
+input, select, textarea, button { font: inherit; color: inherit; }
+.sym { font-family: "Symbols"; font-weight: normal; font-style: normal; line-height: 1;
+  font-feature-settings: "liga"; -webkit-font-feature-settings: "liga"; letter-spacing: normal;
+  text-transform: none; white-space: nowrap; direction: ltr; display: inline-block;
+  font-variation-settings: "FILL" 1, "wght" 500, "opsz" 24; }
+
+/* Top bar */
+header.top {
+  display: flex; align-items: center; gap: 10px; padding: 0 16px;
+  border-bottom: 1px solid var(--line); background: var(--panel);
+}
+header.top h1 { font-size: 15px; font-weight: 650; margin: 0 8px 0 0; letter-spacing: -0.01em; }
+header.top h1 .deva { font-family: "Kohinoor Devanagari", "Devanagari Sangam MN", sans-serif; font-weight: 500; color: var(--muted); margin-left: 4px; }
+.dirty { width: 8px; height: 8px; border-radius: 50%; background: #ff9f0a; display: none; }
+.dirty.on { display: inline-block; }
+.spacer { flex: 1; }
+.btn {
+  height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--panel-2); cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+}
+.btn:hover { background: #2a2a31; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn.primary:hover { background: #2b95ff; }
+.btn.danger { color: var(--danger); }
+.btn .sym { font-size: 18px; }
+.btn.small { height: 26px; padding: 0 9px; font-size: 12px; }
+.btn:disabled { opacity: .45; cursor: default; }
+
+main { display: grid; grid-template-columns: 210px 1fr 340px; min-height: 0; }
+
+/* Pages */
+aside.pages { border-right: 1px solid var(--line); background: var(--panel); padding: 14px 10px; overflow: auto; }
+.section-title { font-size: 11px; font-weight: 650; color: var(--muted); text-transform: uppercase;
+  letter-spacing: .06em; margin: 0 6px 8px; }
+.page-row {
+  display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 8px; cursor: pointer;
+  border: 1px solid transparent;
+}
+.page-row:hover { background: var(--panel-2); }
+.page-row.sel { background: #23324a; border-color: #2e4a72; }
+.page-row.drop { border-color: var(--accent); background: #1d2a3d; }
+.page-row .num { width: 18px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.page-row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-row .count { color: var(--muted); font-size: 11px; }
+.page-row .x { opacity: 0; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 2px; }
+.page-row:hover .x { opacity: 1; }
+.page-row input { width: 100%; background: #0d0d10; border: 1px solid var(--accent); border-radius: 5px; padding: 2px 5px; }
+.add-page { margin: 8px 4px; width: calc(100% - 8px); justify-content: center; }
+.hint { color: var(--muted); font-size: 11.5px; margin: 14px 8px 0; line-height: 1.5; }
+
+/* Preview */
+section.stage { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; overflow: hidden;
+  background: radial-gradient(ellipse at center, #1a1a20 0%, var(--bg) 70%); }
+.bezel { position: absolute; padding: 18px; border-radius: 26px; background: #050506;
+  box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 0 0 1px #222; transform-origin: center; }
+.board { position: relative; width: 800px; height: 480px; overflow: hidden; border-radius: 4px;
+  background: linear-gradient(#16171d, #050506); font-family: "Inter", -apple-system, system-ui, sans-serif; }
+
+.b-header { position: absolute; left: 0; top: 0; right: 0; height: 84px; padding: 0 26px; }
+.b-logo { position: absolute; left: 26px; top: 14px; max-width: 160px; max-height: 56px; display: none; }
+.b-title { position: absolute; top: 14px; font-size: 28px; font-weight: 600; letter-spacing: -0.01em; line-height: 34px; }
+.b-date { position: absolute; top: 50px; font-size: 15px; color: #8e8e93; line-height: 18px; }
+.b-right { position: absolute; right: 26px; top: 14px; display: flex; align-items: center; gap: 8px; height: 34px; }
+.b-wx-icon { font-size: 28px; }
+.b-wx-temp { font-size: 28px; font-weight: 600; }
+.b-sep { width: 1px; height: 24px; background: #3a3a3c; margin: 0 4px; }
+.b-time { font-size: 28px; font-weight: 600; letter-spacing: -0.01em; }
+.b-status { position: absolute; right: 26px; top: 52px; font-size: 13px; color: #8e8e93; display: flex; align-items: center; gap: 6px; }
+.b-status i { width: 7px; height: 7px; border-radius: 50%; background: #30d158; display: inline-block; }
+
+.b-grid { position: absolute; left: 26px; top: 88px; width: 748px; display: grid;
+  grid-template-columns: repeat(5, 140px); grid-auto-rows: 112px; gap: 12px; }
+.b-dots { position: absolute; bottom: 13px; left: 0; right: 0; display: flex; justify-content: center; gap: 8px; }
+.b-dots i { width: 8px; height: 8px; border-radius: 50%; background: #3a3a3c; cursor: pointer; }
+.b-dots i.on { background: #fff; width: 20px; border-radius: 4px; }
+
+.tile { position: relative; width: 140px; height: 112px; border-radius: 24px; cursor: pointer;
+  background: linear-gradient(#26272c, #18181b); border-top: 1px solid rgba(255,255,255,.10); overflow: hidden; }
+.tile.filled { border-top-color: rgba(255,255,255,.30); }
+.tile.sel { outline: 3px solid var(--accent); outline-offset: 3px; }
+.tile.dragging, .page-row.dragging { opacity: 0; }
+.page-row.flash { animation: flash .5s ease-out; }
+@keyframes flash { from { background: color-mix(in srgb, var(--accent) 45%, transparent); } }
+.shifting > .tile, .shifting > .page-row { transition: transform .22s cubic-bezier(.2, .8, .2, 1); }
+.ghost { position: fixed !important; left: 0; top: 0; margin: 0; z-index: 1000; pointer-events: none; opacity: .92;
+  transform-origin: 0 0; box-shadow: 0 18px 40px rgba(0,0,0,.55); cursor: grabbing; }
+body.dragging-any, body.dragging-any * { cursor: grabbing !important; }
+.tile .chip { position: absolute; left: 12px; top: 12px; width: 46px; height: 46px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; background: #3a3a3c; }
+.tile .chip .sym { font-size: 28px; color: #fff; }
+.tile .label { position: absolute; left: 14px; right: 10px; bottom: 30px; font-size: 17px; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 21px; }
+.tile .sub { position: absolute; left: 14px; right: 10px; bottom: 12px; font-size: 13px; color: #8e8e93;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 16px; }
+.tile.filled .sub { color: rgba(255,255,255,.8); }
+.tile.app img { position: absolute; left: 34px; top: 6px; width: 72px; height: 72px; object-fit: contain; }
+.tile.app .label { left: 10px; right: 10px; bottom: 11px; text-align: center; }
+.tile.app .chip { left: 40px; top: 10px; width: 60px; height: 60px; border-radius: 15px; }
+.tile.missing { opacity: .45; }
+.tile.widget.wide { grid-column: span 2; width: 292px; }
+.tile.widget .w-icon { position: absolute; left: 12px; top: 8px; font-size: 28px; }
+.tile.widget .w-title { position: absolute; left: 44px; right: 14px; top: 14px; font-size: 13px; font-weight: 500; color: #8e8e93;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile.widget .w-value { position: absolute; left: 14px; right: 14px; top: 40px; font-size: 28px; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile.widget .w-value.small { font-size: 17px; top: 48px; }
+.tile.widget .w-detail { position: absolute; left: 14px; right: 14px; top: 78px; font-size: 13px; font-weight: 500; color: #8e8e93;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile.widget .w-bar { position: absolute; left: 14px; right: 14px; top: 100px; height: 4px; border-radius: 2px; background: #3a3a3c; overflow: hidden; }
+.tile.widget .w-bar i { display: block; height: 100%; border-radius: 2px; }
+.tile.widget.art .w-icon { left: 110px; } .tile.widget.art .w-title { left: 142px; }
+.tile.widget.art .w-value, .tile.widget.art .w-detail, .tile.widget.art .w-bar { left: 112px; }
+.tile.widget .w-art { position: absolute; left: 12px; top: 12px; width: 88px; height: 88px; border-radius: 10px;
+  background: linear-gradient(135deg, #3a3a3c, #1c1c1e); display: grid; place-items: center; }
+.tile.widget .w-art .sym { font-size: 36px; color: #636366; }
+.tile .badge { position: absolute; right: 10px; top: 10px; font-size: 10px; font-weight: 600; padding: 2px 6px;
+  border-radius: 6px; background: rgba(0,0,0,.45); color: #ffd60a; }
+.slot { width: 140px; height: 112px; border-radius: 24px; border: 2px dashed #2c2c31; display: flex;
+  align-items: center; justify-content: center; color: #4a4a50; cursor: pointer; }
+.slot:hover { border-color: var(--accent); color: var(--accent); }
+.slot .sym { font-size: 34px; }
+
+.stage-note { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; color: var(--muted); font-size: 12px; }
+
+/* Inspector */
+aside.inspector { border-left: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 16px; }
+.empty-inspector { color: var(--muted); text-align: center; margin-top: 60px; line-height: 1.6; padding: 0 20px; }
+.empty-inspector .sym { font-size: 40px; color: #3a3a40; display: block; margin-bottom: 8px; }
+.field { margin-bottom: 14px; }
+.field > label { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+.field input[type=text], .field select, .field textarea {
+  width: 100%; height: 32px; background: #0f0f12; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px;
+  -webkit-user-select: text; user-select: text; outline: none;
+}
+.field textarea { height: 76px; padding: 8px 10px; resize: vertical; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); }
+.field .note { color: var(--muted); font-size: 11.5px; margin-top: 5px; line-height: 1.45; }
+.row { display: flex; gap: 8px; align-items: center; }
+.row > * { flex: 1; }
+.seg { display: flex; gap: 6px; }
+.seg button { flex: 1; height: 34px; border-radius: 8px; border: 1px solid var(--line); background: #0f0f12; color: var(--text);
+  font: inherit; font-size: 13px; cursor: pointer; }
+.seg button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, #0f0f12); }
+.types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.types button { height: 54px; border-radius: 8px; border: 1px solid var(--line); background: #0f0f12; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 10.5px; color: var(--muted);
+  padding: 0 4px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.types button .sym { font-size: 20px; color: var(--text); }
+.types button.on { border-color: var(--accent); background: #16263b; color: var(--text); }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.swatches button { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+.swatches button.on { border-color: #fff; }
+.swatches input[type=color] { width: 30px; height: 26px; border: 0; background: none; padding: 0; cursor: pointer; }
+.icons { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; max-height: 170px; overflow: auto;
+  background: #0f0f12; border: 1px solid var(--line); border-radius: 8px; padding: 6px; margin-top: 6px; }
+.icons button { aspect-ratio: 1; border: 1px solid transparent; border-radius: 7px; background: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; color: #d0d0d5; }
+.icons button:hover { background: #222228; }
+.icons button.on { border-color: var(--accent); background: #16263b; color: #fff; }
+.icons button .sym { font-size: 21px; }
+.keys-box { display: flex; align-items: center; justify-content: center; height: 46px; border-radius: 8px;
+  border: 1px dashed #3a3a42; background: #0f0f12; font-size: 18px; font-weight: 600; letter-spacing: .04em; cursor: pointer; outline: none; }
+.keys-box.rec { border-color: var(--accent); border-style: solid; color: var(--accent); font-size: 13px; font-weight: 500; letter-spacing: 0; }
+.mods { display: flex; gap: 6px; margin-top: 8px; }
+.mods label { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; height: 28px; border-radius: 7px;
+  border: 1px solid var(--line); background: #0f0f12; cursor: pointer; font-size: 12px; }
+.mods label.on { border-color: var(--accent); background: #16263b; }
+.mods input { display: none; }
+.picture { display: flex; gap: 8px; align-items: center; }
+.picture img { width: 40px; height: 40px; object-fit: contain; border-radius: 8px; background: #0f0f12; border: 1px solid var(--line); }
+.actions { display: flex; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+hr.sep { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
+.app-list { max-height: 210px; overflow: auto; background: #0f0f12; border: 1px solid var(--line); border-radius: 8px; margin-top: 6px; }
+.app-list div { padding: 6px 10px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.app-list div:hover { background: #222228; }
+.app-list div.on { background: #16263b; }
+.app-list img { width: 20px; height: 20px; }
+
+.toast { position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 30px); opacity: 0; transition: .25s;
+  background: #2c2c2e; border: 1px solid #48484a; border-radius: 20px; padding: 9px 18px; pointer-events: none; max-width: 70%; text-align: center; }
+.toast.show { transform: translate(-50%, 0); opacity: 1; }
+.toast.warn { border-color: #ff9f0a; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Khari <span class="deva">खरी</span></h1>
+  <span class="dirty" id="dirty" title="Unsaved changes"></span>
+  <span class="spacer"></span>
+  <button class="btn" id="logoBtn"><span class="sym">image</span><span id="logoBtnText">Logo…</span></button>
+  <button class="btn" id="logoClear" style="display:none" title="Remove logo"><span class="sym">close</span></button>
+  <button class="btn" id="resetBtn" title="Replace your layout with the original one">Reset to defaults</button>
+  <button class="btn primary" id="saveBtn"><span class="sym">upload</span>Save to board</button>
+</header>
+<main>
+  <aside class="pages">
+    <div class="section-title">Pages</div>
+    <div id="pageList"></div>
+    <button class="btn small add-page" id="addPage"><span class="sym">add</span>New page</button>
+    <p class="hint">Swipe left or right on the board to change pages. Each page holds up to 15 buttons.<br><br>
+      Drag buttons to reorder them, or drop one on a page here to move it there. Double-click a page to rename it.</p>
+  </aside>
+  <section class="stage" id="stage">
+    <div class="bezel" id="bezel">
+      <div class="board" id="board">
+        <div class="b-header">
+          <img class="b-logo" id="bLogo" alt="">
+          <div class="b-title" id="bTitle"></div>
+          <div class="b-date" id="bDate"></div>
+          <div class="b-right">
+            <span class="sym b-wx-icon" id="bWxIcon"></span>
+            <span class="b-wx-temp" id="bWxTemp"></span>
+            <span class="b-sep" id="bSep"></span>
+            <span class="b-time" id="bTime"></span>
+          </div>
+          <div class="b-status"><span id="bWxDetail"></span><i></i>Connected</div>
+        </div>
+        <div class="b-grid" id="grid"></div>
+        <div class="b-dots" id="dots"></div>
+      </div>
+    </div>
+    <div class="stage-note">Preview: click a button to edit it, or an empty spot to add one.</div>
+  </section>
+  <aside class="inspector" id="inspector"></aside>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+
+// ---------------------------------------------------------------------------
+// Bridge to Hammerspoon
+let seq = 0;
+const pending = {};
+function call(cmd, args) {
+  return new Promise(resolve => {
+    const id = ++seq;
+    pending[id] = resolve;
+    window.webkit.messageHandlers.mp.postMessage(JSON.stringify({ id, cmd, args: args || {} }));
+  });
+}
+window.__mpReply = (id, payload) => {
+  const r = pending[id];
+  delete pending[id];
+  if (r) r(payload ? payload.v : undefined);
+};
+
+// ---------------------------------------------------------------------------
+// Constants (match the board)
+const ICONS = ["mic","mic_off","headphones","volume_up","volume_down","volume_off","volume_mute","play_arrow","pause","play_pause","skip_previous","skip_next","stop_circle","music_note","screenshot_region","photo_camera","videocam","videocam_off","screen_share","search","lock","power_settings_new","bedtime","light_mode","dark_mode","brightness_high","brightness_low","terminal","code","bug_report","rocket_launch","smart_toy","auto_awesome","keyboard","keyboard_command_key","public","language","folder","mail","calendar_month","chat","coffee","content_copy","content_paste","content_cut","undo","redo","save","find_in_page","edit","delete","grid_view","apps","chevron_left","chevron_right","arrow_back","arrow_forward","refresh","download","upload","cloud","settings","home","bolt","notifications","star","check","close","timer","lightbulb","thermostat"];
+const COLORS = ["#0A84FF","#32ADE6","#30B0C7","#00C7BE","#30D158","#FFD60A","#FF9F0A","#FF453A","#FF375F","#BF5AF2","#5E5CE6","#AC8E68","#636366"];
+const DEFAULT_COLOR = "#0A84FF";
+const PER_PAGE = 15;
+const MAX_MESSAGE = 14000; // the board drops WebSocket messages over ~15 KB
+
+const TYPES = [
+  { id: "app", name: "Open app", icon: "apps" },
+  { id: "keys", name: "Shortcut", icon: "keyboard_command_key" },
+  { id: "media", name: "Media key", icon: "play_pause" },
+  { id: "builtin", name: "System", icon: "settings" },
+  { id: "text", name: "Type text", icon: "keyboard" },
+  { id: "url", name: "Website", icon: "public" },
+  { id: "shell", name: "Command", icon: "terminal" },
+  { id: "shortcut", name: "Shortcuts", icon: "auto_awesome" },
+  { id: "widget", name: "Widget", icon: "dashboard" },
+];
+// Widgets: live tiles the Mac keeps updated. [name, label, icon, color, default width]
+const WIDGETS = {
+  now_playing: ["Now playing", "Now playing", "music_note", "#FF375F", 2],
+  meeting: ["Next meeting", "Next meeting", "calendar_month", "#0A84FF", 2],
+  stats: ["Mac stats", "This Mac", "bolt", "#30D158", 2],
+  timer: ["Timer", "Timer", "timer", "#FF9F0A", 1],
+  custom: ["Custom", "Custom", "star", "#BF5AF2", 1],
+};
+// Sample data for the preview: [value, detail, progress]
+const WIDGET_SAMPLE = {
+  now_playing: ["Song title", "Artist", 40],
+  meeting: ["Team sync", "in 25 min · 2:30 PM", -1],
+  stats: ["CPU 12%", "Memory 61% · Battery 88%", 12],
+  timer: ["25:00", "Tap to start", -1],
+  custom: ["–", "Runs your command", -1],
+};
+const spanOf = b => (b && b.action && b.action.type === "widget" && b.span === 2) ? 2 : 1;
+const usedSlots = p => p.buttons.reduce((n, b) => n + spanOf(b), 0);
+const MEDIA = [
+  ["PLAY", "Play / Pause"], ["NEXT", "Next track"], ["PREVIOUS", "Previous track"],
+  ["SOUND_UP", "Volume up"], ["SOUND_DOWN", "Volume down"], ["MUTE", "Mute"],
+  ["BRIGHTNESS_UP", "Brightness up"], ["BRIGHTNESS_DOWN", "Brightness down"],
+];
+const BUILTINS = {
+  mic: { name: "Microphone mute (toggle)", toggle: true, label: "Microphone", sub: "Live", sub_active: "Muted", icon: "mic", icon_active: "mic_off", color: "#FF453A" },
+  sound: { name: "Sound mute (toggle)", toggle: true, label: "Sound", sub: "On", sub_active: "Muted", icon: "volume_up", icon_active: "volume_off", color: "#FF9F0A" },
+  lock: { name: "Lock screen", label: "Lock", sub: "", icon: "lock", color: "#636366" },
+  display_sleep: { name: "Turn display off", label: "Display Off", sub: "Sleep screen", icon: "bedtime", color: "#5E5CE6" },
+  sleep: { name: "Sleep Mac", label: "Sleep", sub: "Mac", icon: "power_settings_new", color: "#636366" },
+  dark_mode: { name: "Switch light / dark", label: "Appearance", sub: "Light / Dark", icon: "dark_mode", color: "#636366" },
+  reload: { name: "Resend layout to board", label: "Reload", sub: "Layout", icon: "refresh", color: "#30B0C7" },
+};
+const MOD_ORDER = [["ctrl", "⌃", "Control"], ["alt", "⌥", "Option"], ["shift", "⇧", "Shift"], ["cmd", "⌘", "Command"]];
+
+// ---------------------------------------------------------------------------
+// State
+let cfg = { version: 1, logo: "", pages: [] };
+let apps = [];
+let weather = null;
+let pageIx = 0;
+let selIx = -1;              // selected button on the current page
+let dirty = false;
+let logoURL = null;
+const appIcons = {};         // app name -> data URL (or null while loading / missing)
+const fileImages = {};       // path -> data URL
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const page = () => cfg.pages[pageIx];
+const sel = () => (page() && selIx >= 0) ? page().buttons[selIx] : null;
+const newId = () => "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+function setDirty(v = true) { dirty = v; $("dirty").classList.toggle("on", v); }
+function changed() { setDirty(); renderAll(); }
+
+let toastTimer;
+function toast(text, warn) {
+  const t = $("toast");
+  t.textContent = text;
+  t.classList.toggle("warn", !!warn);
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), warn ? 6000 : 2600);
+}
+
+function normalize(c) {
+  c = (c && typeof c === "object") ? c : {};
+  if (!Array.isArray(c.pages)) c.pages = [];
+  for (const p of c.pages) {
+    if (!Array.isArray(p.buttons)) p.buttons = [];
+    if (!p.name) p.name = "Page";
+    for (const b of p.buttons) {
+      if (!b.action || typeof b.action !== "object") b.action = { type: "keys", mods: [], key: "" };
+      if (!b.id) b.id = newId();
+    }
+  }
+  if (typeof c.logo !== "string") c.logo = "";
+  c.version = 1;
+  return c;
+}
+
+// ---------------------------------------------------------------------------
+// Colors (LVGL's lighten: mix with white)
+function hexToRgb(h) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(h || "");
+  if (!m) return [10, 132, 255];
+  const n = parseInt(m[1], 16);
+  return [n >> 16 & 255, n >> 8 & 255, n & 255];
+}
+function mix(rgb, to, t) { return rgb.map((v, i) => Math.round(v + (to[i] - v) * t)); }
+const css = rgb => `rgb(${rgb.join(",")})`;
+
+// ---------------------------------------------------------------------------
+// Images
+function appIcon(name) {
+  if (!name) return null;
+  if (!(name in appIcons)) {
+    appIcons[name] = null;
+    call("appIcon", { name }).then(url => { appIcons[name] = url || false; renderGrid(); renderInspector(); });
+  }
+  return appIcons[name] || null;
+}
+function fileImage(path) {
+  if (!path) return null;
+  if (!(path in fileImages)) {
+    fileImages[path] = null;
+    call("fileImage", { path }).then(url => { fileImages[path] = url || false; renderGrid(); renderInspector(); });
+  }
+  return fileImages[path] || null;
+}
+
+// ---------------------------------------------------------------------------
+// Pages sidebar
+function renderPages() {
+  const list = $("pageList");
+  list.innerHTML = "";
+  cfg.pages.forEach((p, i) => {
+    const row = document.createElement("div");
+    row.className = "page-row" + (i === pageIx ? " sel" : "");
+    row.dataset.ix = i;
+    row.innerHTML = `<span class="num">${i + 1}</span><span class="name">${esc(p.name)}</span>
+      <span class="count">${p.buttons.length}</span><button class="x" title="Delete page"><span class="sym" style="font-size:16px">close</span></button>`;
+    row.onclick = () => { if (pageIx !== i) { pageIx = i; selIx = -1; renderAll(); } };
+    row.ondblclick = () => renamePage(i, row);
+    row.querySelector(".x").onclick = e => { e.stopPropagation(); deletePage(i); };
+    // Drag pages to reorder them (buttons dropped here move to this page; see "Dragging").
+    row.onmousedown = e => { if (!e.target.closest("input, .x")) startDrag(e, "page", i, row); };
+    list.appendChild(row);
+  });
+}
+
+function renamePage(i, row) {
+  const name = row.querySelector(".name");
+  const input = document.createElement("input");
+  input.value = cfg.pages[i].name;
+  name.replaceWith(input);
+  input.focus();
+  input.select();
+  const done = commit => {
+    if (commit && input.value.trim()) { cfg.pages[i].name = input.value.trim(); setDirty(); }
+    renderAll();
+  };
+  input.onkeydown = e => { if (e.key === "Enter") done(true); if (e.key === "Escape") done(false); e.stopPropagation(); };
+  input.onblur = () => done(true);
+}
+
+function deletePage(i) {
+  const p = cfg.pages[i];
+  if (p.buttons.length && !confirm(`Delete the page "${p.name}" and its ${p.buttons.length} buttons?`)) return;
+  cfg.pages.splice(i, 1);
+  pageIx = Math.min(pageIx, Math.max(0, cfg.pages.length - 1));
+  selIx = -1;
+  changed();
+}
+
+function movePage(from, to) {
+  if (from === to) return;
+  const [p] = cfg.pages.splice(from, 1);
+  cfg.pages.splice(to, 0, p);
+  pageIx = to;
+  selIx = -1;
+  changed();
+}
+
+function moveButtonToPage(bi, to) {
+  if (to === pageIx) return;
+  const target = cfg.pages[to];
+  if (usedSlots(target) + spanOf(page().buttons[bi]) > PER_PAGE) { toast(`"${target.name}" is full (15 buttons).`, true); return; }
+  const [b] = page().buttons.splice(bi, 1);
+  target.buttons.push(b);
+  selIx = -1;
+  changed();
+  toast(`Moved to "${target.name}".`);
+}
+
+// ---------------------------------------------------------------------------
+// Dragging, done with plain mouse events: the web view's built-in drag and drop
+// doesn't work reliably here. Like the iOS home screen, the other items reflow while
+// you drag, leaving a gap where the dragged one will land. Holding a button at the
+// board's left or right edge, or over a page in the sidebar, opens that page with the
+// button still in hand.
+let drag = null;
+let suppressClick = false;
+const FLIP_DELAY = 550; // ms to hold before the page changes
+
+function startDrag(e, kind, from, el) {
+  if (e.button !== 0) return;
+  if (drag) endDrag(); // a drag that missed its mouseup
+  drag = { kind, from, el, x: e.clientX, y: e.clientY, active: false, slot: null, flip: null };
+}
+
+function dragBox() { return drag.kind === "button" ? $("grid") : $("pageList"); }
+function dragItems() {
+  return [...dragBox().querySelectorAll(drag.kind === "button" ? ".tile" : ".page-row")];
+}
+// The board preview is drawn scaled; this converts screen pixels to its own.
+function boxScale(box) { return box.getBoundingClientRect().width / box.offsetWidth || 1; }
+
+// Moves the dragged item to `slot` among the others and animates everyone from where
+// they were drawn to their new place (FLIP), so tiles of any width reflow smoothly.
+function placeDragged(slot) {
+  if (drag.slot === slot) return;
+  drag.slot = slot;
+  const box = dragBox(), items = dragItems(), k = boxScale(box);
+  const before = new Map(items.map(el => [el, el.getBoundingClientRect()]));
+  const order = items.filter(el => el !== drag.el);
+  order.splice(slot, 0, drag.el);
+  const anchor = box.querySelector(".slot"); // empty spots stay after the tiles
+  order.forEach(el => box.insertBefore(el, anchor));
+  items.forEach(el => {
+    const a = before.get(el), b = el.getBoundingClientRect();
+    const dx = (a.left - b.left) / k, dy = (a.top - b.top) / k;
+    el.style.transition = "none";
+    el.style.transform = dx || dy ? `translate(${dx}px, ${dy}px)` : "";
+  });
+  box.offsetWidth; // apply the start positions before animating to the end ones
+  items.forEach(el => { el.style.transition = ""; el.style.transform = ""; });
+}
+
+// The slot under the pointer, from where items sit in the layout (not mid-animation),
+// or null when the pointer is outside the items' area.
+function slotAt(x, y) {
+  const box = dragBox(), r = box.getBoundingClientRect(), k = boxScale(box);
+  if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
+  const lx = (x - r.left) / k, ly = (y - r.top) / k;
+  const items = dragItems();
+  for (let i = 0; i < items.length; i++) {
+    const el = items[i];
+    if (lx >= el.offsetLeft && lx < el.offsetLeft + el.offsetWidth &&
+        ly >= el.offsetTop && ly < el.offsetTop + el.offsetHeight) return i;
+  }
+  // Past the last tile (an empty spot): the end.
+  const last = items[items.length - 1];
+  if (last && (ly > last.offsetTop + last.offsetHeight ||
+      (ly >= last.offsetTop && lx >= last.offsetLeft + last.offsetWidth))) return items.length - 1;
+  return drag.slot;
+}
+
+// Arms a page change that happens if the pointer stays on `to` (a page index).
+function armFlip(to, row) {
+  if (drag.flip && drag.flip.to === to) return;
+  disarmFlip();
+  if (to === null || to < 0 || to >= cfg.pages.length || to === pageIx) return;
+  if (row) row.classList.add("drop");
+  drag.flip = { to, row, timer: setTimeout(() => carryToPage(to), FLIP_DELAY) };
+}
+function disarmFlip() {
+  if (!drag || !drag.flip) return;
+  clearTimeout(drag.flip.timer);
+  if (drag.flip.row) drag.flip.row.classList.remove("drop");
+  drag.flip = null;
+}
+
+// Moves the dragged button to the end of page `to` and shows that page, still dragging.
+function carryToPage(to) {
+  const row = drag.flip && drag.flip.row;
+  disarmFlip();
+  const target = cfg.pages[to];
+  const b = page().buttons[drag.from];
+  if (usedSlots(target) + spanOf(b) > PER_PAGE) {
+    toast(`"${target.name}" is full.`, true);
+    return;
+  }
+  page().buttons.splice(drag.from, 1);
+  target.buttons.push(b);
+  pageIx = to;
+  selIx = target.buttons.length - 1;
+  setDirty();
+  renderAll();
+  drag.from = selIx;
+  drag.el = $("grid").querySelector(`.tile[data-ix="${selIx}"]`);
+  drag.el.classList.add("dragging");
+  drag.slot = drag.from;
+  $("grid").classList.add("shifting");
+  if (row) { const r = $("pageList").querySelector(`.page-row[data-ix="${to}"]`); if (r) r.classList.add("flash"); }
+}
+
+function moveDrag(e) {
+  if (!drag.active) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
+    drag.active = true;
+    const r = drag.el.getBoundingClientRect();
+    const ghost = drag.el.cloneNode(true);
+    ghost.classList.remove("sel", "drop");
+    ghost.classList.add("ghost");
+    ghost.style.width = drag.el.offsetWidth + "px";
+    ghost.style.height = drag.el.offsetHeight + "px";
+    ghost.style.transform = `scale(${r.width / drag.el.offsetWidth})`; // tiles are drawn scaled
+    drag.dx = drag.x - r.left; // keep the point that was grabbed under the pointer
+    drag.dy = drag.y - r.top;
+    document.body.appendChild(ghost);
+    drag.ghost = ghost;
+    drag.slot = drag.from;
+    drag.el.classList.add("dragging");
+    dragBox().classList.add("shifting");
+    document.body.classList.add("dragging-any");
+  }
+  drag.ghost.style.left = (e.clientX - drag.dx) + "px";
+  drag.ghost.style.top = (e.clientY - drag.dy) + "px";
+
+  if (drag.kind === "button") {
+    // Over a page in the sidebar, or at the board's edge: change page after a moment.
+    const hit = document.elementFromPoint(e.clientX, e.clientY);
+    const row = hit && hit.closest(".page-row");
+    const scr = $("grid").getBoundingClientRect();
+    const edge = 28 * boxScale($("grid"));
+    if (row) armFlip(+row.dataset.ix, row);
+    else if (e.clientY > scr.top - 40 && e.clientY < scr.bottom + 40 && e.clientX < scr.left + edge && e.clientX > scr.left - 120) armFlip(pageIx - 1);
+    else if (e.clientY > scr.top - 40 && e.clientY < scr.bottom + 40 && e.clientX > scr.right - edge && e.clientX < scr.right + 120) armFlip(pageIx + 1);
+    else disarmFlip();
+    if (row) return;
+  }
+  const slot = slotAt(e.clientX, e.clientY);
+  if (slot !== null) placeDragged(slot);
+}
+
+function endDrag() {
+  const d = drag;
+  drag = null;
+  if (!d || !d.active) return; // a plain click
+  if (d.flip) clearTimeout(d.flip.timer);
+  if (d.flip && d.flip.row) d.flip.row.classList.remove("drop");
+  suppressClick = true;
+  setTimeout(() => { suppressClick = false; }, 0);
+  d.ghost.remove();
+  document.body.classList.remove("dragging-any");
+  $("grid").classList.remove("shifting");
+  $("pageList").classList.remove("shifting");
+  const slot = d.slot === null ? d.from : d.slot;
+  if (d.kind === "page") {
+    if (slot !== d.from) return movePage(d.from, slot);
+  } else if (slot !== d.from) {
+    return moveButton(d.from, slot);
+  } else {
+    selIx = d.from;
+  }
+  renderAll();
+}
+
+document.addEventListener("mousemove", e => {
+  if (!drag) return;
+  if (drag.active && e.buttons === 0) return endDrag(); // released where we couldn't see it
+  moveDrag(e);
+});
+document.addEventListener("mouseup", () => { if (drag) endDrag(); });
+window.addEventListener("blur", () => { if (drag) endDrag(); });
+
+// The click that ends a drag shouldn't also select or open things.
+document.addEventListener("click", e => {
+  if (suppressClick) { e.stopPropagation(); e.preventDefault(); }
+}, true);
+
+$("addPage").onclick = () => {
+  cfg.pages.push({ name: "Page " + (cfg.pages.length + 1), buttons: [] });
+  pageIx = cfg.pages.length - 1;
+  selIx = -1;
+  changed();
+};
+
+// ---------------------------------------------------------------------------
+// Board preview
+function tileHTML(b) {
+  const a = b.action || {};
+  const t = a.type;
+  const builtin = t === "builtin" ? BUILTINS[a.name] : null;
+  const toggle = !!(builtin && builtin.toggle);
+  if (t === "widget") {
+    const kind = WIDGETS[a.kind] ? a.kind : "custom";
+    const [value, detail, progress] = WIDGET_SAMPLE[kind];
+    const wide = spanOf(b) === 2;
+    const art = kind === "now_playing" && wide;
+    const color = b.color || WIDGETS[kind][3];
+    const small = value.length > (wide && !art ? 14 : 6);
+    return {
+      cls: "tile widget" + (wide ? " wide" : "") + (art ? " art" : ""),
+      html: (art ? `<div class="w-art"><span class="sym">music_note</span></div>` : "") +
+        `<span class="sym w-icon" style="color:${esc(color)}">${esc(b.icon || WIDGETS[kind][2])}</span>
+        <div class="w-title">${esc(b.label || WIDGETS[kind][1])}</div>
+        <div class="w-value${small ? " small" : ""}">${esc(kind === "timer" ? String(a.minutes || 25).padStart(2, "0") + ":00" : value)}</div>
+        <div class="w-detail">${esc(kind === "custom" ? (a.command ? `Your command, every ${a.interval || 60} s` : "Set a command") : detail)}</div>` +
+        (progress >= 0 ? `<div class="w-bar"><i style="width:${progress}%;background:${esc(color)}"></i></div>` : ""),
+      style: "",
+    };
+  }
+  const picture = b.image ? fileImage(b.image) : null;
+  if (t === "app" || b.image) {
+    const name = t === "app" ? a.app : "";
+    const img = picture || (t === "app" ? appIcon(name) : null);
+    const label = b.label || name || "App";
+    const missing = t === "app" && name && !apps.includes(name);
+    return {
+      cls: "tile app" + (missing ? " missing" : ""),
+      html: (img ? `<img src="${img}" alt="">` : `<div class="chip"><span class="sym">${esc(b.icon || "apps")}</span></div>`) +
+        `<div class="label">${esc(label)}</div>` + (missing ? `<span class="badge">Not installed</span>` : ""),
+      style: "",
+    };
+  }
+  const rgb = hexToRgb(b.color || DEFAULT_COLOR);
+  const filled = !toggle;
+  const style = filled ? `background: linear-gradient(${css(mix(rgb, [255, 255, 255], 0.2))}, ${css(rgb)})` : "";
+  const chipStyle = filled ? "background: rgba(255,255,255,.2)" : `background: ${css(rgb)}`;
+  return {
+    cls: "tile" + (filled ? " filled" : ""),
+    html: `<div class="chip" style="${chipStyle}"><span class="sym">${esc(b.icon || "star")}</span></div>
+      <div class="label">${esc(b.label || "")}</div><div class="sub">${esc(b.sub || "")}</div>`,
+    style,
+  };
+}
+
+function renderGrid() {
+  const grid = $("grid");
+  grid.innerHTML = "";
+  const p = page();
+  if (!p) return;
+  let used = 0;
+  p.buttons.forEach((b, i) => {
+    used += spanOf(b);
+    if (used > PER_PAGE) return; // doesn't fit on the board
+    const t = tileHTML(b);
+    const el = document.createElement("div");
+    el.className = t.cls + (i === selIx ? " sel" : "");
+    el.style.cssText = t.style;
+    el.innerHTML = t.html;
+    el.dataset.ix = i;
+    el.onclick = () => { selIx = i; renderGrid(); renderInspector(); };
+    el.onmousedown = e => startDrag(e, "button", i, el);
+    grid.appendChild(el);
+  });
+  for (let i = Math.min(used, PER_PAGE); i < PER_PAGE; i++) {
+    const s = document.createElement("div");
+    s.className = "slot";
+    s.innerHTML = `<span class="sym">add</span>`;
+    s.title = "Add a button";
+    s.onclick = addButton;
+    grid.appendChild(s);
+  }
+  // header
+  $("bTitle").textContent = p.name;
+  const dots = $("dots");
+  dots.innerHTML = "";
+  if (cfg.pages.length > 1) cfg.pages.forEach((_, i) => {
+    const d = document.createElement("i");
+    if (i === pageIx) d.className = "on";
+    d.onclick = () => { pageIx = i; selIx = -1; renderAll(); };
+    dots.appendChild(d);
+  });
+}
+
+function moveButton(from, to) {
+  const list = page().buttons;
+  if (from < 0 || from === to) return;
+  const [b] = list.splice(from, 1);
+  list.splice(to, 0, b); // `to` is the position it ends up in
+  selIx = to;
+  changed();
+}
+
+function addButton() {
+  const p = page();
+  if (!p) return;
+  if (usedSlots(p) >= PER_PAGE) return;
+  p.buttons.push({ id: newId(), label: "New button", sub: "", icon: "star", color: DEFAULT_COLOR,
+                   action: { type: "keys", mods: ["cmd"], key: "" } });
+  selIx = p.buttons.length - 1;
+  changed();
+}
+
+function renderHeader() {
+  const now = new Date();
+  $("bTime").textContent = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  $("bDate").textContent = now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+  const wx = weather && weather.temp;
+  for (const id of ["bWxIcon", "bWxTemp", "bSep"]) $(id).style.display = wx ? "" : "none";
+  if (wx) {
+    $("bWxIcon").textContent = weather.icon || "cloud";
+    $("bWxIcon").style.color = weather.color || "#fff";
+    $("bWxTemp").textContent = weather.temp;
+    $("bWxDetail").textContent = weather.detail || "";
+  }
+  const logo = $("bLogo");
+  let x = 26;
+  if (cfg.logo && logoURL) {
+    logo.src = logoURL;
+    logo.style.display = "block";
+    x = 26 + (logo.offsetWidth || 56) + 14;
+  } else {
+    logo.style.display = "none";
+  }
+  $("bTitle").style.left = x + "px";
+  $("bDate").style.left = (x + 1) + "px";
+  $("logoBtnText").textContent = cfg.logo ? "Change logo…" : "Logo…";
+  $("logoClear").style.display = cfg.logo ? "" : "none";
+}
+$("bLogo").onload = renderHeader;
+
+function fitBoard() {
+  const stage = $("stage");
+  const w = 800 + 36, h = 480 + 36;
+  const s = Math.min((stage.clientWidth - 40) / w, (stage.clientHeight - 70) / h, 1.25);
+  $("bezel").style.transform = `scale(${s})`;
+}
+window.addEventListener("resize", fitBoard);
+
+// ---------------------------------------------------------------------------
+// Inspector
+function keysText(a) {
+  const mods = a.mods || [];
+  const k = a.key || "";
+  const names = { space: "Space", return: "Return", tab: "Tab", delete: "Delete", forwarddelete: "Fwd Delete",
+    escape: "Esc", left: "←", right: "→", up: "↑", down: "↓", home: "Home", end: "End", pageup: "Page Up", pagedown: "Page Down" };
+  const key = names[k] || (/^f\d+$/.test(k) ? k.toUpperCase() : k.toUpperCase());
+  const sym = MOD_ORDER.filter(([m]) => mods.includes(m)).map(([, s]) => s).join("");
+  if (!k) return sym;
+  return names[k] && names[k].length > 1 && sym ? `${sym} ${key}` : sym + key;
+}
+
+const CODE_KEYS = { Space: "space", Enter: "return", NumpadEnter: "return", Tab: "tab", Backspace: "delete", Delete: "forwarddelete",
+  Escape: "escape", ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", Home: "home", End: "end",
+  PageUp: "pageup", PageDown: "pagedown", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Backslash: "\\",
+  Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", Backquote: "`" };
+function keyFromEvent(e) {
+  if (/^Key[A-Z]$/.test(e.code)) return e.code.slice(3).toLowerCase();
+  if (/^Digit\d$/.test(e.code)) return e.code.slice(5);
+  if (/^F\d{1,2}$/.test(e.code)) return e.code.toLowerCase();
+  return CODE_KEYS[e.code] || null;
+}
+
+let recording = false;
+
+function field(label, inner, note) {
+  return `<div class="field"><label>${label}</label>${inner}${note ? `<div class="note">${note}</div>` : ""}</div>`;
+}
+
+function renderInspector() {
+  const box = $("inspector");
+  const b = sel();
+  if (!b) {
+    box.innerHTML = page()
+      ? `<div class="empty-inspector"><span class="sym">touch_app</span>Select a button on the board to edit it, or click an empty spot to add one.</div>`
+      : `<div class="empty-inspector"><span class="sym">add</span>Add a page to start.</div>`;
+    return;
+  }
+  const a = b.action;
+  const t = a.type;
+  let h = `<div class="field"><label>What it does</label><div class="types">` +
+    TYPES.map(x => `<button data-type="${x.id}" class="${x.id === t ? "on" : ""}"><span class="sym">${x.icon}</span>${x.name}</button>`).join("") +
+    `</div></div>`;
+
+  // Action-specific settings
+  if (t === "app") {
+    const icon = appIcon(a.app);
+    h += field("App", `<input type="text" id="appSearch" placeholder="Search apps" value="">
+      <div class="app-list" id="appList"></div>`,
+      a.app ? `Selected: <b>${esc(a.app)}</b>${apps.includes(a.app) ? "" : " (not installed on this Mac; hidden on the board)"}` : "");
+  } else if (t === "keys") {
+    h += field("Shortcut", `<div class="keys-box" id="keysBox" tabindex="0">${esc(keysText(a)) || "<span style='color:#8e8e93;font-size:13px;font-weight:500'>Click, then press the keys</span>"}</div>
+      <div class="mods">${MOD_ORDER.map(([m, s, n]) => `<label class="${(a.mods || []).includes(m) ? "on" : ""}" title="${n}"><input type="checkbox" data-mod="${m}" ${(a.mods || []).includes(m) ? "checked" : ""}>${s} ${n === "Command" ? "Cmd" : n === "Control" ? "Ctrl" : n === "Option" ? "Opt" : n}</label>`).join("")}</div>
+      <div class="row" style="margin-top:8px"><input type="text" id="keyName" placeholder="Key, e.g. a, 4, space, f5, left" value="${esc(a.key || "")}"></div>`,
+      "Some shortcuts (like ⌘ Space) are taken by macOS before this window sees them: tick the modifiers and type the key instead.");
+  } else if (t === "media") {
+    h += field("Key", `<select id="mediaKey">${MEDIA.map(([k, n]) => `<option value="${k}" ${a.key === k ? "selected" : ""}>${n}</option>`).join("")}</select>`);
+  } else if (t === "builtin") {
+    h += field("Control", `<select id="builtinName">${Object.entries(BUILTINS).map(([k, v]) => `<option value="${k}" ${a.name === k ? "selected" : ""}>${v.name}</option>`).join("")}</select>`,
+      BUILTINS[a.name] && BUILTINS[a.name].toggle ? "A toggle: the button lights up on the board while it's on." : "");
+  } else if (t === "text") {
+    h += field("Text to type", `<textarea id="textVal">${esc(a.text || "")}</textarea>`);
+  } else if (t === "url") {
+    h += field("Web address", `<input type="text" id="urlVal" placeholder="https://" value="${esc(a.url || "")}">`);
+  } else if (t === "shell") {
+    h += field("Shell command", `<textarea id="shellVal" placeholder="e.g. open ~/Downloads">${esc(a.command || "")}</textarea>`, "Runs in your login shell (zsh).");
+  } else if (t === "widget") {
+    h += field("Widget", `<select id="widgetKind">${Object.entries(WIDGETS).map(([k, v]) => `<option value="${k}" ${a.kind === k ? "selected" : ""}>${v[0]}</option>`).join("")}</select>`, {
+      now_playing: "Song and artist from Music or Spotify, with album art when 2 wide. Tap to play or pause.",
+      meeting: "Your next event today or tomorrow, from the Calendar app's accounts. Tap to join its video call, or open Calendar.",
+      stats: "CPU, memory and battery, every few seconds. Tap to open Activity Monitor.",
+      timer: "Tap to start a countdown, tap again to stop. Your Mac chimes when it's done.",
+      custom: "Runs a shell command and shows its output: the first line big, the second line under it, and a third line with a number from 0 to 100 draws a bar. Or print JSON: {\"value\", \"detail\", \"progress\"}.",
+    }[a.kind] || "");
+    h += field("Width", `<div class="seg" id="spanSeg"><button data-span="1" class="${spanOf(b) === 1 ? "on" : ""}">1 button</button><button data-span="2" class="${spanOf(b) === 2 ? "on" : ""}">2 buttons</button></div>`);
+    if (a.kind === "timer") h += field("Minutes", `<input type="number" id="timerMin" min="1" max="180" value="${esc(a.minutes || 25)}">`);
+    if (a.kind === "custom") {
+      h += field("Command", `<textarea id="wCmd" placeholder="e.g. curl -s 'wttr.in/?format=%t'">${esc(a.command || "")}</textarea>`, "Runs in your login shell (zsh).");
+      h += field("Every (seconds)", `<input type="number" id="wEvery" min="2" max="86400" value="${esc(a.interval || 60)}">`);
+      h += field("On tap (optional command)", `<input type="text" id="wTap" placeholder="Leave empty to refresh" value="${esc(a.tap || "")}">`);
+    }
+  } else if (t === "shortcut") {
+    h += field("Shortcut name", `<input type="text" id="shortcutVal" placeholder="Name in the Shortcuts app" value="${esc(a.name || "")}">`);
+  }
+
+  h += `<hr class="sep">`;
+
+  // Look
+  if (t === "app") {
+    h += field("Label", `<input type="text" id="label" placeholder="${esc(a.app || "App name")}" value="${esc(b.label || "")}">`, "Leave empty to use the app's name.");
+  } else if (t === "widget") {
+    h += field("Title", `<input type="text" id="label" value="${esc(b.label || "")}">`);
+    h += field("Color", `<div class="swatches">${COLORS.map(c => `<button data-color="${c}" class="${(b.color || "").toUpperCase() === c ? "on" : ""}" style="background:${c}"></button>`).join("")}
+      <input type="color" id="colorPick" value="${esc((b.color || DEFAULT_COLOR).toLowerCase())}" title="Custom color"></div>`);
+    h += field("Icon", `<input type="text" id="iconSearch" placeholder="Search icons">
+      <div class="icons" id="iconGrid" data-target="icon"></div>`);
+  } else {
+    h += field("Label", `<input type="text" id="label" value="${esc(b.label || "")}">`);
+    const toggle = t === "builtin" && BUILTINS[a.name] && BUILTINS[a.name].toggle;
+    h += toggle
+      ? `<div class="row">${field("Subtitle (off)", `<input type="text" id="sub" value="${esc(b.sub || "")}">`)}${field("Subtitle (on)", `<input type="text" id="subOn" value="${esc(b.sub_active || "")}">`)}</div>`
+      : field("Subtitle", `<input type="text" id="sub" value="${esc(b.sub || "")}">`);
+    h += field("Color", `<div class="swatches">${COLORS.map(c => `<button data-color="${c}" class="${(b.color || "").toUpperCase() === c ? "on" : ""}" style="background:${c}"></button>`).join("")}
+      <input type="color" id="colorPick" value="${esc((b.color || DEFAULT_COLOR).toLowerCase())}" title="Custom color"></div>`);
+    h += field(toggle ? "Icon (off)" : "Icon", `<input type="text" id="iconSearch" placeholder="Search icons">
+      <div class="icons" id="iconGrid" data-target="icon"></div>`);
+    if (toggle) h += field("Icon (on)", `<div class="icons" id="iconGridOn" data-target="icon_active"></div>`);
+  }
+  const pic = b.image ? fileImage(b.image) : null;
+  if (t !== "widget") h += field("Picture", `<div class="picture">${pic ? `<img src="${pic}" alt="">` : ""}
+      <button class="btn small" id="pickImage">${b.image ? "Change…" : "Choose…"}</button>
+      ${b.image ? `<button class="btn small" id="clearImage">Remove</button>` : ""}</div>`,
+    t === "app" ? "Optional: shown instead of the app's icon." : "Optional: shown big instead of the icon, like an app button.");
+
+  h += `<div class="actions">
+    ${t === "widget" ? "" : `<button class="btn small" id="testBtn" title="Run it on this Mac now"><span class="sym">play_arrow</span>Try it</button>`}
+    <button class="btn small" id="dupBtn"><span class="sym">content_copy</span>Duplicate</button>
+    <span class="spacer"></span>
+    <button class="btn small danger" id="delBtn"><span class="sym">delete</span>Delete</button></div>`;
+  box.innerHTML = h;
+  wireInspector(b);
+}
+
+function wireInspector(b) {
+  const a = b.action;
+  const q = sel => $("inspector").querySelector(sel);
+  const bind = (id, fn) => { const el = $(id); if (el) el.oninput = () => { fn(el.value); setDirty(); renderGrid(); }; };
+
+  $("inspector").querySelectorAll(".types button").forEach(btn => btn.onclick = () => setType(b, btn.dataset.type));
+
+  // App picker
+  if (a.type === "app") {
+    const list = $("appList"), search = $("appSearch");
+    const draw = () => {
+      const f = search.value.trim().toLowerCase();
+      const items = apps.filter(n => !f || n.toLowerCase().includes(f)).slice(0, 200);
+      list.innerHTML = items.map(n => `<div data-app="${esc(n)}" class="${n === a.app ? "on" : ""}">${appIcons[n] ? `<img src="${appIcons[n]}">` : `<span class="sym" style="font-size:20px;color:#555">apps</span>`}${esc(n)}</div>`).join("");
+      list.querySelectorAll("div").forEach(d => {
+        d.onclick = () => { a.app = d.dataset.app; b.id = b.id || newId(); changed(); };
+      });
+      // icons for what's visible
+      items.slice(0, 40).forEach(n => { if (!(n in appIcons)) appIcon(n); });
+    };
+    search.oninput = draw;
+    draw();
+    const on = list.querySelector(".on");
+    if (on) on.scrollIntoView({ block: "center" });
+  }
+
+  // Shortcut recorder
+  if (a.type === "keys") {
+    const box = $("keysBox");
+    box.onclick = () => {
+      recording = true;
+      box.classList.add("rec");
+      box.textContent = "Press the shortcut…  (Esc to cancel)";
+      box.focus();
+    };
+    box.onblur = () => { if (recording) { recording = false; renderInspector(); } };
+    box.onkeydown = e => {
+      if (!recording) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Escape" && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) { recording = false; renderInspector(); return; }
+      const key = keyFromEvent(e);
+      if (!key) return; // just a modifier so far
+      const mods = [];
+      if (e.ctrlKey) mods.push("ctrl");
+      if (e.altKey) mods.push("alt");
+      if (e.shiftKey) mods.push("shift");
+      if (e.metaKey) mods.push("cmd");
+      setKeys(b, mods, key);
+      recording = false;
+    };
+    q(".mods").querySelectorAll("input").forEach(cb => cb.onchange = () => {
+      const mods = new Set(a.mods || []);
+      cb.checked ? mods.add(cb.dataset.mod) : mods.delete(cb.dataset.mod);
+      setKeys(b, MOD_ORDER.map(([m]) => m).filter(m => mods.has(m)), a.key || "");
+    });
+    $("keyName").onchange = () => setKeys(b, a.mods || [], $("keyName").value.trim().toLowerCase());
+  }
+
+  if ($("mediaKey")) $("mediaKey").onchange = () => {
+    a.key = $("mediaKey").value;
+    const m = { PLAY: ["Play / Pause", "Media", "play_pause"], NEXT: ["Next", "Track", "skip_next"], PREVIOUS: ["Previous", "Track", "skip_previous"],
+      SOUND_UP: ["Volume", "Up", "volume_up"], SOUND_DOWN: ["Volume", "Down", "volume_down"], MUTE: ["Mute", "Sound", "volume_off"],
+      BRIGHTNESS_UP: ["Brightness", "Up", "brightness_high"], BRIGHTNESS_DOWN: ["Brightness", "Down", "brightness_low"] }[a.key];
+    if (m) { b.label = m[0]; b.sub = m[1]; b.icon = m[2]; }
+    changed();
+  };
+  if ($("builtinName")) $("builtinName").onchange = () => { applyBuiltin(b, $("builtinName").value); changed(); };
+  bind("textVal", v => a.text = v);
+  bind("urlVal", v => a.url = v);
+  bind("shellVal", v => a.command = v);
+  bind("shortcutVal", v => a.name = v);
+  bind("label", v => b.label = v);
+  bind("sub", v => b.sub = v);
+  bind("subOn", v => b.sub_active = v);
+
+  $("inspector").querySelectorAll(".swatches button").forEach(s => s.onclick = () => { b.color = s.dataset.color; changed(); });
+  if ($("colorPick")) $("colorPick").oninput = () => { b.color = $("colorPick").value.toUpperCase(); setDirty(); renderGrid(); };
+
+  const drawIcons = (grid, filter) => {
+    if (!grid) return;
+    const key = grid.dataset.target;
+    grid.innerHTML = ICONS.filter(n => !filter || n.includes(filter)).map(n =>
+      `<button data-icon="${n}" title="${n.replace(/_/g, " ")}" class="${b[key] === n ? "on" : ""}"><span class="sym">${n}</span></button>`).join("");
+    grid.querySelectorAll("button").forEach(btn => btn.onclick = () => {
+      b[key] = btn.dataset.icon;
+      grid.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === btn));
+      setDirty();
+      renderGrid();
+    });
+  };
+  drawIcons($("iconGrid"), "");
+  drawIcons($("iconGridOn"), "");
+  if ($("iconSearch")) $("iconSearch").oninput = () => {
+    const f = $("iconSearch").value.trim().toLowerCase().replace(/\s+/g, "_");
+    drawIcons($("iconGrid"), f);
+  };
+
+  if ($("widgetKind")) $("widgetKind").onchange = () => setWidgetKind(b, $("widgetKind").value);
+  $("inspector").querySelectorAll("#spanSeg button").forEach(btn => btn.onclick = () => {
+    const want = +btn.dataset.span;
+    if (want === 2 && spanOf(b) === 1 && usedSlots(page()) + 1 > PER_PAGE) { toast("No room on this page for a wider widget.", true); return; }
+    b.span = want;
+    changed();
+  });
+  bind("timerMin", v => a.minutes = Math.max(1, Math.min(180, parseInt(v, 10) || 25)));
+  bind("wCmd", v => a.command = v);
+  bind("wEvery", v => a.interval = Math.max(2, parseInt(v, 10) || 60));
+  bind("wTap", v => { if (v.trim()) a.tap = v; else delete a.tap; });
+
+  if ($("pickImage")) $("pickImage").onclick = async () => {
+    const path = await call("chooseImage");
+    if (path) { b.image = path; changed(); }
+  };
+  if ($("clearImage")) $("clearImage").onclick = () => { delete b.image; changed(); };
+
+  if ($("testBtn")) $("testBtn").onclick = async () => {
+    const r = await call("test", { action: a });
+    toast(r && r.ok ? "Ran it on this Mac." : "That didn't work" + (r && r.error ? ": " + r.error : "."), !(r && r.ok));
+  };
+  $("dupBtn").onclick = () => {
+    const p = page();
+    if (usedSlots(p) + spanOf(b) > PER_PAGE) { toast("This page is full (15 buttons).", true); return; }
+    const copy = JSON.parse(JSON.stringify(b));
+    copy.id = newId();
+    p.buttons.splice(selIx + 1, 0, copy);
+    selIx++;
+    changed();
+  };
+  $("delBtn").onclick = () => {
+    page().buttons.splice(selIx, 1);
+    selIx = Math.min(selIx, page().buttons.length - 1);
+    changed();
+  };
+}
+
+function setKeys(b, mods, key) {
+  const a = b.action;
+  const before = keysText(a);
+  a.mods = mods;
+  a.key = key;
+  // Keep the subtitle in step with the shortcut unless it was customised.
+  if (!b.sub || b.sub === before) b.sub = keysText(a);
+  changed();
+}
+
+function applyBuiltin(b, name) {
+  const d = BUILTINS[name];
+  b.action = { type: "builtin", name };
+  if (!d) return;
+  b.label = d.label; b.sub = d.sub; b.icon = d.icon; b.color = d.color;
+  if (d.toggle) { b.sub_active = d.sub_active; b.icon_active = d.icon_active; }
+  else { delete b.sub_active; delete b.icon_active; }
+  // Toggles report their state by id, so give them a fresh one.
+  b.id = d.toggle ? name + "_" + newId() : (b.id || newId());
+}
+
+function setWidgetKind(b, kind) {
+  const [, label, icon, color, span] = WIDGETS[kind];
+  const old = b.action && b.action.type === "widget" ? b.action : {};
+  b.action = { type: "widget", kind };
+  if (kind === "timer") b.action.minutes = old.minutes || 25;
+  if (kind === "custom") { b.action.command = old.command || ""; b.action.interval = old.interval || 60; }
+  b.label = label; b.icon = icon; b.color = color;
+  delete b.sub; delete b.image;
+  const p = page();
+  const room = PER_PAGE - usedSlots(p) + spanOf(b);
+  b.span = span === 2 && room >= 2 ? 2 : 1;
+  changed();
+}
+
+function setType(b, type) {
+  if (b.action.type === type) return;
+  const keep = { id: b.id || newId(), image: b.image };
+  for (const k of Object.keys(b)) delete b[k];
+  Object.assign(b, keep);
+  if (!b.image) delete b.image;
+  if (type === "app") {
+    b.action = { type: "app", app: "" };
+  } else if (type === "builtin") {
+    applyBuiltin(b, "lock");
+  } else if (type === "widget") {
+    setWidgetKind(b, "now_playing");
+    return;
+  } else {
+    const look = {
+      keys: ["Shortcut", "", "keyboard_command_key", "#5E5CE6", { type: "keys", mods: ["cmd"], key: "" }],
+      media: ["Play / Pause", "Media", "play_pause", "#FF375F", { type: "media", key: "PLAY" }],
+      text: ["Type", "Text", "keyboard", "#30B0C7", { type: "text", text: "" }],
+      url: ["Website", "", "public", "#0A84FF", { type: "url", url: "https://" }],
+      shell: ["Command", "", "terminal", "#636366", { type: "shell", command: "" }],
+      shortcut: ["Shortcut", "Shortcuts", "auto_awesome", "#BF5AF2", { type: "shortcut", name: "" }],
+    }[type];
+    [b.label, b.sub, b.icon, b.color, b.action] = look;
+  }
+  changed();
+}
+
+// ---------------------------------------------------------------------------
+// Top bar
+async function refreshLogo() {
+  logoURL = cfg.logo ? await call("fileImage", { path: cfg.logo, keepAspect: true }) : null;
+  renderHeader();
+}
+$("logoBtn").onclick = async () => {
+  const path = await call("chooseImage");
+  if (!path) return;
+  cfg.logo = path;
+  setDirty();
+  await refreshLogo();
+};
+$("logoClear").onclick = async () => { cfg.logo = ""; setDirty(); await refreshLogo(); };
+
+$("resetBtn").onclick = async () => {
+  if (!confirm("Replace your whole layout with the original one? This can't be undone once you save.")) return;
+  const raw = await call("defaults");
+  if (!raw) { toast("Couldn't find the original layout.", true); return; }
+  cfg = normalize(JSON.parse(raw));
+  pageIx = 0; selIx = -1;
+  changed();
+  await refreshLogo();
+  toast("Original layout loaded. Save to send it to the board.");
+};
+
+async function save() {
+  for (const p of cfg.pages) for (const b of p.buttons) {
+    if (b.action.type === "app" && !b.action.app) { toast(`A button on "${p.name}" has no app chosen.`, true); return; }
+  }
+  const r = await call("save", { json: JSON.stringify(cfg, null, 2) + "\n" });
+  if (!r || !r.ok) { toast((r && r.error) || "Couldn't save.", true); return; }
+  setDirty(false);
+  if (r.bytes > MAX_MESSAGE) toast(`Saved, but the layout is large (${Math.round(r.bytes / 1024)} KB) and the board may not take it. Remove a few buttons or pages.`, true);
+  else toast("Saved. The board updates in a moment.");
+}
+$("saveBtn").onclick = save;
+
+document.addEventListener("keydown", e => {
+  if (recording) return;
+  if (e.metaKey && e.key.toLowerCase() === "s") { e.preventDefault(); save(); }
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+  if (!typing && (e.key === "Backspace" || e.key === "Delete") && sel()) {
+    e.preventDefault();
+    $("delBtn").click();
+  }
+  if (!typing && !e.metaKey && sel() && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+    e.preventDefault();
+    const n = page().buttons.length;
+    const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -5, ArrowDown: 5 }[e.key];
+    const next = selIx + d;
+    if (next >= 0 && next < n) { selIx = next; renderGrid(); renderInspector(); }
+  }
+});
+
+function renderAll() {
+  renderPages();
+  renderGrid();
+  renderHeader();
+  renderInspector();
+}
+
+// ---------------------------------------------------------------------------
+async function boot() {
+  const r = await call("init");
+  apps = (r && r.apps) || [];
+  weather = (r && r.weather) || null;
+  try { cfg = normalize(JSON.parse((r && r.config) || "{}")); }
+  catch (e) { cfg = normalize({}); toast("config.json couldn't be read; starting empty.", true); }
+  renderAll();
+  fitBoard();
+  await refreshLogo();
+  setInterval(renderHeader, 20000);
+}
+fitBoard();
+boot();
+</script>
+</body>
+</html>

@@ -38,7 +38,7 @@ you're muted.
 - **Widgets:** live tiles, 1 or 2 buttons wide, for what's playing, your next meeting, CPU and memory, a timer, or the output of any shell command.
 - **Toggles** for the mic and sound mute light up while they're on and follow changes you make on the Mac.
 - **Header:** the time and date, the weather (from [Open-Meteo](https://open-meteo.com), no API key), and an optional logo.
-- **Layout lives on the Mac.** To change buttons, edit a JSON file. You don't need to reflash the board.
+- **Layout lives on the Mac.** Change buttons in the configurator app, or in a JSON file. You don't need to reflash the board.
 
 ```
 board (LVGL) --tap--> ws://your-mac:8765/ws --> Hammerspoon --> keystroke / app / shell / Shortcut
@@ -51,7 +51,7 @@ board (LVGL) --tap--> ws://your-mac:8765/ws --> Hammerspoon --> keystroke / app 
 1. Install Hammerspoon: `brew install --cask hammerspoon`. Open it and grant
    **Accessibility** access, which it needs to send keystrokes.
 2. Run `mac/install.sh`. It does three things:
-   - copies the helper into `~/.hammerspoon`
+   - copies the helper and the configurator into `~/.hammerspoon`
    - adds `macropad = require("macropad")` to `init.lua`
    - reloads Hammerspoon
 
@@ -71,8 +71,20 @@ board (LVGL) --tap--> ws://your-mac:8765/ws --> Hammerspoon --> keystroke / app 
    ```
    Uploads run at 115200 baud and take about 2 minutes. Faster speeds hit serial noise on this board.
 
-## Changing the buttons
-The layout is in `~/.hammerspoon/macropad/config.json`. The first install copies it from
+## Configurator
+Choose **Configure…** from the खरी menu. It's a window that shows the board as it will look:
+
+- Click a button to change what it does, its label, color, icon or picture.
+- Click an empty spot to add a button, or add a widget.
+- Drag buttons to rearrange them. Hold one at the board's edge, or over a page in the
+  sidebar, to carry it to another page.
+- Drag pages in the sidebar to reorder them; double-click one to rename it.
+- **Save to board** writes `config.json` and sends the new layout right away.
+
+![Configurator](docs/screenshots/configurator.png)
+
+## Changing the buttons in config.json
+The configurator edits this file, and you can also edit it by hand. The layout is in `~/.hammerspoon/macropad/config.json`. The first install copies it from
 `mac/macropad/config.default.json`, and running `install.sh` again keeps your copy.
 After editing it, choose **Send layout to board again** from the खरी menu.
 
