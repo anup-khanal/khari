@@ -576,8 +576,8 @@ function M.configure()
   local rect = { x = screen.x + (screen.w - w) / 2, y = screen.y + (screen.h - h) / 2, w = w, h = h }
   M.web = hs.webview.new(rect, { developerExtrasEnabled = true }, uc)
     :windowTitle("Khari")
-    -- The page's own top bar runs under the (translucent) title bar, with the
-    -- window buttons on it; the page leaves room for them.
+    -- fullSizeContentView keeps the title bar solid on recent macOS, where it is
+    -- otherwise see-through glass with nothing behind it.
     :windowStyle({ "titled", "closable", "resizable", "miniaturizable", "fullSizeContentView" })
     :allowTextEntry(true)
     :allowNewWindows(false)
