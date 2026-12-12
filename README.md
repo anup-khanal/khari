@@ -125,6 +125,8 @@ Toggles (`mic`, `sound`) also take `sub_active` and `icon_active`, which show wh
 Over USB serial, at 115200 baud:
 - `P` switches to the next page.
 - `S` sends a screenshot.
+- `H` prints refill stats since the last `H`: how many ran late, and the slowest as a share of the time allowed.
+- `K` / `k` turns the cache preload on or off, for comparison.
 
 To save every page as a PNG:
 ```
@@ -137,6 +139,9 @@ The RGB panel streams its picture from PSRAM, and PSRAM is shared with everythin
 else. Heavy PSRAM traffic can make the picture jump or shift. What keeps it stable:
 - The panel is fed from two small refill buffers in internal RAM, filled by an IRAM
   interrupt from our own PSRAM framebuffer. Refills are skipped while flash is busy.
+- After each refill, the next rows are preloaded into the data cache, so the next refill
+  copies from cache instead of waiting on PSRAM. Without this, refills ran late hundreds
+  of times a minute and the screen showed doubled rows.
 - LVGL renders into a 40-row buffer in internal RAM.
 - The pixel clock runs at 14 MHz.
 - The GDMA driver is linked into IRAM (`firmware/ld/sections.ld`).

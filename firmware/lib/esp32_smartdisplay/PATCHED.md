@@ -21,3 +21,7 @@ into the other buffer. Removes tearing when large areas redraw (page changes).
 
 Change 3 (Khari): `st7262_framebuffer()` returns the PSRAM framebuffer, so the firmware can
 send a screenshot over serial (`tools/screenshot.py`).
+
+Change 4 (Khari): the refill callback preloads the next block of rows into the data cache
+(`Cache_Start_DCache_Preload`), like ESP-IDF's own framebuffer mode, and keeps refill stats
+(`st7262_refill_stats`, `st7262_set_preload`).

@@ -4,6 +4,8 @@
 #include <map>
 
 extern "C" const uint8_t* st7262_framebuffer(void);
+extern "C" void st7262_refill_stats(uint32_t*, uint32_t*, uint32_t*, uint32_t*);
+extern "C" void st7262_set_preload(bool);
 
 
 #include <string>
@@ -90,6 +92,14 @@ void loop() {
     const int c = Serial.read();
     if (c == 'P') {
       ui_debug_next_page();
+    } else if (c == 'H') {
+      uint32_t fills, slow, skips, max_pct;
+      st7262_refill_stats(&fills, &slow, &skips, &max_pct);
+      Serial.printf("refills: %lu, slow %lu, skipped %lu, slowest %lu%% of the time allowed\n",
+                    (unsigned long)fills, (unsigned long)slow, (unsigned long)skips, (unsigned long)max_pct);
+    } else if (c == 'K' || c == 'k') {
+      st7262_set_preload(c == 'K');
+      Serial.printf("preload %s\n", c == 'K' ? "on" : "off");
     } else if (c == 'S') {
       Serial.printf("SHOT %dx%d\n", DISPLAY_WIDTH, DISPLAY_HEIGHT);
       Serial.write(st7262_framebuffer(), DISPLAY_WIDTH * DISPLAY_HEIGHT * 2);

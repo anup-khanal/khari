@@ -24,10 +24,46 @@
 // refill while the cache is off; at worst a few lines repeat for a few ms.
 static DRAM_ATTR uint8_t *s_fb;
 
+// khari patch: refill health counters and a cache preload of the next rows.
+// A refill that takes longer than one refill period lets the panel show stale rows
+// (rows from further up the screen). Preloading the next block into the data cache
+// while the panel shows this one (as ESP-IDF's own framebuffer mode does) makes the
+// next copy come from cache instead of waiting on PSRAM.
+#include <esp_cpu.h>
+#include <esp32s3/rom/cache.h>
+#define REFILL_CYCLES ((uint32_t)((uint64_t)240000000ULL * (ST7262_BOUNCE_BUFFER_PX / DISPLAY_WIDTH) * \
+    (DISPLAY_WIDTH + ST7262_PANEL_CONFIG_TIMINGS_HSYNC_PULSE_WIDTH + ST7262_PANEL_CONFIG_TIMINGS_HSYNC_BACK_PORCH + \
+     ST7262_PANEL_CONFIG_TIMINGS_HSYNC_FRONT_PORCH) / ST7262_PANEL_CONFIG_TIMINGS_PCLK_HZ))
+static DRAM_ATTR volatile uint32_t s_fills, s_slow, s_skips, s_max_cycles;
+static DRAM_ATTR volatile bool s_preload = true;
+
+void st7262_refill_stats(uint32_t *fills, uint32_t *slow, uint32_t *skips, uint32_t *max_pct)
+{
+    *fills = s_fills; *slow = s_slow; *skips = s_skips; *max_pct = s_max_cycles * 100 / REFILL_CYCLES;
+    s_fills = s_slow = s_skips = s_max_cycles = 0;
+}
+
+void st7262_set_preload(bool on) { s_preload = on; }
+
 static bool IRAM_ATTR st7262_bounce_fill(esp_lcd_panel_handle_t panel, void *bounce_buf, int pos_px, int len_bytes, void *user_ctx)
 {
+    const uint32_t t0 = esp_cpu_get_cycle_count();
+    s_fills++;
     if (spi_flash_cache_enabled())
+    {
         memcpy(bounce_buf, s_fb + pos_px * 2, len_bytes);
+        if (s_preload)
+        {
+            int next = pos_px * 2 + len_bytes;
+            if (next >= DISPLAY_WIDTH * DISPLAY_HEIGHT * 2) next = 0;
+            Cache_Start_DCache_Preload((uint32_t)(s_fb + next), len_bytes, 0);
+        }
+    }
+    else
+        s_skips++;
+    const uint32_t dt = esp_cpu_get_cycle_count() - t0;
+    if (dt > s_max_cycles) s_max_cycles = dt;
+    if (dt > REFILL_CYCLES * 9 / 10) s_slow++;
     return false;
 }
 
