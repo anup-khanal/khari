@@ -128,7 +128,7 @@ After editing it, choose **Send layout to board again** from the खरी menu.
 | `url` | `url` | Opens a website |
 | `shell` | `command` | Runs it in your login shell |
 | `shortcut` | `name` | Runs an item from the Shortcuts app |
-| `builtin` | `name`: `mic`, `sound` (toggles), `lock`, `display_sleep`, `sleep`, `dark_mode`, `mission_control`, `app_grid` (Apps / Launchpad), `reload` | Mac controls |
+| `builtin` | `name`: `mic`, `sound` (toggles), `lock`, `display_sleep`, `sleep`, `dark_mode`, `mission_control`, `app_grid` (Apps / Launchpad), `reload`, `pad_sleep` (turns Khari's screen off until tapped) | Mac and pad controls |
 
 Toggles (`mic`, `sound`) also take `sub_active` and `icon_active`, which show while they're on.
 

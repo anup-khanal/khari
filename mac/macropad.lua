@@ -59,6 +59,8 @@ local function outputMuted()
 end
 
 -- Built-in actions. Those with `state` are toggles: the board lights them up while on.
+local encode, send, newWidget -- defined below
+
 local BUILTINS = {
   mic = { action = toggleMic, state = micMuted },
   sound = { action = function() mediaKey("MUTE") end, state = outputMuted },
@@ -70,6 +72,8 @@ local BUILTINS = {
   end },
   reload = { action = function() hs.timer.doAfter(0.3, function() M.reloadConfig() end) end },
   -- Opens the apps themselves, which works even where the keyboard shortcut doesn't.
+  -- Turns Khari's own screen off; a tap on it wakes it.
+  pad_sleep = { action = function() send({ type = "sleep" }) end },
   mission_control = { action = function() hs.execute("open -b com.apple.exposelauncher") end },
   app_grid = { action = function() hs.execute("open -b com.apple.apps.launcher") end },
 }
@@ -273,7 +277,6 @@ local function actionFor(spec)
   return function() end
 end
 
-local encode, send, newWidget -- defined below
 
 ---------------------------------------------------------------------------
 -- Widgets: live tiles. A button whose action is { type = "widget", kind = ... }

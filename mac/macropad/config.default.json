@@ -447,6 +447,17 @@
           }
         },
         {
+          "id": "pad_sleep",
+          "label": "Sleep Khari",
+          "sub": "Tap to wake",
+          "icon": "brightness_low",
+          "color": "#48484A",
+          "action": {
+            "type": "builtin",
+            "name": "pad_sleep"
+          }
+        },
+        {
           "id": "dark_mode",
           "label": "Appearance",
           "sub": "Light / Dark",

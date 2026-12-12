@@ -40,5 +40,8 @@ void ui_set_weather(const char* icon, const char* color, const char* temp, const
 // "list" (up to 3 lines separated by \n, shown instead of value/detail/bar; "" to go back).
 void ui_set_widget(const char* id, JsonObjectConst data);
 
+// Turns the screen off (backlight off, black screen) until the next tap, which only wakes it.
+void ui_sleep();
+
 // Debug: switch to the next page (wraps around), as a swipe would.
 void ui_debug_next_page();

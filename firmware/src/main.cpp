@@ -117,6 +117,8 @@ static void handle(JsonObjectConst doc) {
     ui_set_widget(doc["id"] | "", doc);
   } else if (strcmp(type, "debug") == 0) {
     debug_action(doc["do"] | "");
+  } else if (strcmp(type, "sleep") == 0) {
+    ui_sleep();
   } else if (strcmp(type, "toast") == 0) {
     ui_toast(doc["text"] | "");
   }

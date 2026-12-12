@@ -6,6 +6,7 @@
 // which the ESP32-S3 can't render smoothly at 800x480).
 #include "ui.h"
 
+#include <esp32_smartdisplay.h>
 #include <lvgl.h>
 #include <time.h>
 
@@ -679,6 +680,33 @@ void ui_toast(const char* text) {
     g_toast_timer = lv_timer_create(toast_hide, 2200, nullptr);
     lv_timer_set_repeat_count(g_toast_timer, 1);
   }
+}
+
+// Sleep: the backlight goes off behind a black cover on the top layer. The cover takes
+// the touch that wakes the pad, so that tap never presses the button underneath.
+static lv_obj_t* g_sleep_cover = nullptr;
+
+static void wake(lv_event_t* e) {
+  if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
+    smartdisplay_lcd_set_backlight(1.0f);
+  } else if (g_sleep_cover) {  // released or press lost: remove the cover once the touch ends
+    lv_obj_delete_async(g_sleep_cover);
+    g_sleep_cover = nullptr;
+  }
+}
+
+void ui_sleep() {
+  if (g_sleep_cover) return;
+  g_sleep_cover = lv_obj_create(lv_layer_top());
+  lv_obj_remove_style_all(g_sleep_cover);
+  lv_obj_set_size(g_sleep_cover, LV_PCT(100), LV_PCT(100));
+  lv_obj_set_style_bg_color(g_sleep_cover, lv_color_black(), 0);
+  lv_obj_set_style_bg_opa(g_sleep_cover, LV_OPA_COVER, 0);
+  lv_obj_add_flag(g_sleep_cover, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(g_sleep_cover, wake, LV_EVENT_PRESSED, nullptr);
+  lv_obj_add_event_cb(g_sleep_cover, wake, LV_EVENT_RELEASED, nullptr);
+  lv_obj_add_event_cb(g_sleep_cover, wake, LV_EVENT_PRESS_LOST, nullptr);
+  smartdisplay_lcd_set_backlight(0.0f);
 }
 
 void ui_apply_layout(JsonArrayConst pages) {
