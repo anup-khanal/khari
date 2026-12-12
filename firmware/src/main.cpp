@@ -10,6 +10,7 @@
 extern "C" const uint8_t* st7262_framebuffer(void);
 extern "C" void st7262_refill_stats(uint32_t*, uint32_t*, uint32_t*, uint32_t*);
 extern "C" void st7262_set_preload(bool);
+extern "C" uint32_t st7262_redirects(void);
 extern "C" void st7262_gap_stats(uint32_t*, uint32_t*);
 extern "C" void st7262_flush_stats(uint32_t*, uint32_t*, uint32_t*, uint32_t*);
 
@@ -25,7 +26,7 @@ static void debug_reply(const char* text) {
 }
 
 static void debug_action(const char* what) {
-  char buf[200];
+  char buf[260];
   auto panel = static_cast<esp_lcd_panel_handle_t>(lv_display_get_user_data(lv_display_get_default()));
   if (strcmp(what, "redraw") == 0) {
     lv_obj_invalidate(lv_screen_active());
@@ -35,9 +36,10 @@ static void debug_action(const char* what) {
     uint32_t fills, slow, skips, max_pct, flushes, px, y1, y2;
     st7262_refill_stats(&fills, &slow, &skips, &max_pct);
     st7262_flush_stats(&flushes, &px, &y1, &y2);
-    snprintf(buf, sizeof buf, "up %lus; refills %lu, slow %lu, skipped %lu, slowest %lu%%; redraws %lu (%lu px)",
+    snprintf(buf, sizeof buf, "up %lus; refills %lu, slow %lu, skipped %lu, slowest %lu%%; redraws %lu (%lu px); "
+             "refills put back in the right buffer %lu",
              (unsigned long)(millis() / 1000), (unsigned long)fills, (unsigned long)slow, (unsigned long)skips,
-             (unsigned long)max_pct, (unsigned long)flushes, (unsigned long)px);
+             (unsigned long)max_pct, (unsigned long)flushes, (unsigned long)px, (unsigned long)st7262_redirects());
     debug_reply(buf);
   } else if (strcmp(what, "preload_on") == 0 || strcmp(what, "preload_off") == 0) {
     st7262_set_preload(what[9] == 'n');

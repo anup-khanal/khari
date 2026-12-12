@@ -49,6 +49,22 @@ void st7262_refill_stats(uint32_t *fills, uint32_t *slow, uint32_t *skips, uint3
 
 void st7262_set_preload(bool on) { s_preload = on; }
 
+// khari patch: ESP-IDF 5.3 bounce-buffer desync fix.
+// The driver picks the bounce buffer to refill from a running EOF count
+// (bounce_buffer[bb_eof_count % 2]). With CONFIG_LCD_RGB_RESTART_IN_VSYNC=y that
+// count is never reset, yet every frame restarts the DMA at buffer 0. One frame with
+// an odd number of EOFs (easy while the CPU is busy at startup) flips it for good:
+// from then on each refill goes into the buffer the panel is reading at that moment,
+// so the start of every 10-row block shows stale pixels (lines on the left over
+// pictures and text) until another odd frame flips it back.
+// The fix: block k of the frame always lives in buffer k % 2, so write it there,
+// whichever buffer the driver passed. The first two fills after start are
+// bounce_buffer[0] (position 0) and bounce_buffer[1], which tells us their addresses.
+static DRAM_ATTR uint8_t *s_bb[2];
+static DRAM_ATTR volatile uint32_t s_redirects;
+
+uint32_t st7262_redirects(void) { uint32_t n = s_redirects; s_redirects = 0; return n; }
+
 void st7262_gap_stats(uint32_t *late, uint32_t *max_gap_pct)
 {
     *late = s_late; *max_gap_pct = s_max_gap * 100 / REFILL_CYCLES;
@@ -59,6 +75,24 @@ static bool IRAM_ATTR st7262_bounce_fill(esp_lcd_panel_handle_t panel, void *bou
 {
     const uint32_t t0 = esp_cpu_get_cycle_count();
     s_fills++;
+    uint8_t *buf = (uint8_t *)bounce_buf;
+    if (!s_bb[0])
+    {
+        if (pos_px == 0) s_bb[0] = buf;
+    }
+    else if (!s_bb[1])
+    {
+        if (buf != s_bb[0]) s_bb[1] = buf;
+    }
+    else
+    {
+        uint8_t *want = s_bb[(pos_px / ST7262_BOUNCE_BUFFER_PX) & 1];
+        if (want != buf)
+        {
+            buf = want;
+            s_redirects++;
+        }
+    }
     if (pos_px != 0)
     {
         const uint32_t gap = t0 - s_last_start;
@@ -68,7 +102,7 @@ static bool IRAM_ATTR st7262_bounce_fill(esp_lcd_panel_handle_t panel, void *bou
     s_last_start = t0;
     if (spi_flash_cache_enabled())
     {
-        memcpy(bounce_buf, s_fb + pos_px * 2, len_bytes);
+        memcpy(buf, s_fb + pos_px * 2, len_bytes);
         if (s_preload)
         {
             int next = pos_px * 2 + len_bytes;
