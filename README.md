@@ -73,8 +73,8 @@ board (LVGL) --tap--> ws://your-mac:8765/ws --> Hammerspoon --> keystroke / app 
 
 ## Case
 
-A printable case and desk stand are in [`case/`](case/README.md): a bezel, a back plate and a stand that holds
-the screen at 55°. All three print without supports.
+A printable case and desk stand are in [`case/`](case/README.md): the glass sits flush in a thin rim, the back
+tapers in, every port has an opening, and an open-frame stand holds it at 55°. All three parts print without supports.
 
 ![Case on its stand](docs/case/assembled.png)
 

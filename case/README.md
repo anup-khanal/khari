@@ -1,25 +1,29 @@
 # Khari case and desk stand
 
-A 3D-printable case for the Guition JC8048W550C, with a separate stand that holds it at 55° on the desk.
+A 3D-printable case for the Guition JC8048W550C. The glass sits flush in a thin rim. The sides run straight back past the
+board, then taper in to a smaller back, so the case looks slimmer than its 17.4 mm depth. A separate open-frame stand
+holds it at 55° on the desk.
 
-| On the stand | Back | Inside |
+| On the stand | Back | Side |
 |---|---|---|
-| ![On the stand](../docs/case/assembled.png) | ![Back](../docs/case/assembled-back.png) | ![Exploded](../docs/case/exploded.png) |
+| ![On the stand](../docs/case/assembled.png) | ![Back](../docs/case/assembled-back.png) | ![Side](../docs/case/side.png) |
 
 ## Parts
 
-| File | What it is | Print it |
-|---|---|---|
-| `stl/khari-front.stl` | Bezel tray: holds the screen, with an opening for every port (below) | Face down |
-| `stl/khari-back.stl` | Back plate with screw bosses, vents, RST/BOOT pin holes and the खरी logo | Outer face down |
-| `stl/khari-stand.stl` | Desk stand; the case sits in it and lifts out | On its side, as exported |
+| File | What it is | Size | Print it |
+|---|---|---|---|
+| `stl/khari-front.stl` | Front shell: the rim around the glass, the ledge the board rests on, and an opening for every port | 139 × 88 × 12 mm | Face down |
+| `stl/khari-back.stl` | Tapered back with screw bosses, slanted vents, RST/BOOT pin holes and the खरी logo | 139 × 88 × 10 mm | Outer face down |
+| `stl/khari-stand.stl` | Open-frame stand; the case sits in it and lifts out | 90 × 63 × 40 mm | On its side, as exported |
 
 All three print without supports. PLA or PETG, 0.2 mm layers, 3 walls, 15% infill.
 On a Bambu P1S, open the STLs in Bambu Studio and they're already in the right orientation.
 
+![Inside](../docs/case/exploded.png)
+
 ## Ports
 
-Every connector on the board has an opening, placed from Guition's drawing (as seen from the front):
+Every connector on the board has a rounded opening, placed from Guition's drawing (as seen from the front):
 
 | Edge | Opening |
 |---|---|
@@ -32,38 +36,36 @@ Every connector on the board has an opening, placed from Guition's drawing (as s
 
 The stand covers the bottom edge, so lift the case out to use the bottom connectors or the card slot.
 
-## Before you print: check one number
+## Fit
 
-The case is built from Guition's drawing (134 × 80 mm board, M3 holes at 128 × 74 mm,
-active area 108 × 64.8 mm). The drawing doesn't give the depth from the glass front to
-the board's front face. It's set to **5.5 mm** (`stack` in `khari_case.scad`).
-
-Measure yours with calipers: from the front of the glass to the front of the board at
-one of the corner ears. If it's different, change `stack` and export again (below). If the
-bezel ends up a little loose, a strip of thin foam tape on the bosses takes up the gap.
+The outline, holes and connector positions come from Guition's drawing (134 × 80 mm board, M3 holes at 128 × 74 mm).
+The drawing doesn't give the depth from the glass to the board, so the glass window (121.1 × 76.5 mm) and the ledge
+depth (5.3 mm, `stack`) are taken from a case that's known to fit this board. If your glass sits proud of the rim or
+below it, change `stack` and export again. If the board rattles, a strip of thin foam tape on the bosses takes up the gap.
 
 ## Assembly
 
-You need 4 × M3×12 screws: self-tapping, or machine screws into M3 heat-set inserts in the front's posts.
+You need 4 × M3×12 screws. Self-tapping screws go straight into the front's ledge. For machine screws, set `pilot_d` to
+suit your heat-set inserts (3.8–4.0 mm) and export again.
 
-1. Put the board in the front part face down, with the USB-C port toward the notch on the left.
-2. Lay the back on top. Its lip drops inside the front's walls.
-3. Screw through the back's corner holes, the board's ears, and into the posts. Stop when snug.
-4. Stand it in the stand. The USB-C cable comes out the left side; the microSD slot is on the bottom.
+1. Lay the front face down and drop the board in, glass first, with the USB-C port on the left.
+2. Put the back on. Its lip drops inside the front's walls and its bosses land on the board's corner ears.
+3. Screw through the back, the ears and into the ledge. Stop when snug; the holes don't go through to the front.
+4. Set it in the stand. The USB-C cable comes out the left side.
 
 ## Changing the design
 
-`khari_case.scad` is parametric. Open it in OpenSCAD to change the tilt (`tilt`), the
-screen opening, the fit (`clr`) or the logo, then export each part:
+`khari_case.scad` is parametric. Open it in OpenSCAD to change the tilt (`tilt`), the taper (`taper`), the fit (`clr`),
+the openings (`port_cuts`) or the logo, then export each part:
 
 ```
-openscad -D 'part="front"' -o stl/khari-front.stl khari_case.scad
-openscad -D 'part="back"'  -o stl/khari-back.stl  khari_case.scad
-openscad -D 'part="stand"' -o stl/khari-stand.stl khari_case.scad
+openscad --export-format binstl -D 'part="front"' -o stl/khari-front.stl khari_case.scad
+openscad --export-format binstl -D 'part="back"'  -o stl/khari-back.stl  khari_case.scad
+openscad --export-format binstl -D 'part="stand"' -o stl/khari-stand.stl khari_case.scad
 ```
 
-`part="all"` shows it assembled on the stand, `part="exploded"` shows the front and back apart,
-and `part="section"` cuts through the USB-C opening.
+`part="all"` shows it on the stand, `part="exploded"` the front and back apart, `part="profile"` the stand's side
+profile with the case outlined, and `part="section"` a cut through the USB-C opening.
 
 The board's dimension drawing is in Guition's data pack (mirrored in
 [wegi1/ESP32S3-JC8048W550C-I](https://github.com/wegi1/ESP32S3-JC8048W550C-I/tree/main/3-Structure_Diagram)).

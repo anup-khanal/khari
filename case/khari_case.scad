@@ -1,276 +1,297 @@
-// Khari (खरी): case and desk stand for the Guition JC8048W550C (5" ESP32-S3 display).
+// Khari (खरी): case and desk stand for the Guition JC8048W550C (5" ESP32-S3, 800x480).
 //
-// Three parts, each prints without supports:
-//   front  - bezel tray. Print face down.
-//   back   - flat back with screw bosses. Print outer face down.
-//   stand  - angled desk cradle; the case sits in it. Print on its side.
-// Assembly: drop the board into the front face down, lay the back on top, and fix
-// it with 4 × M3×12 screws (self-tapping, or machine screws into M3 heat-set inserts) through the board's own corner holes into the front's posts.
+// The glass sits flush in a thin rim; the sides run straight back past the board,
+// then taper in to a smaller back, so the case looks thinner than it is. The front
+// shell holds the board against a ledge; the back pod screws through the board's
+// own corner holes into that ledge (4 x M3x12). A separate open-frame stand holds
+// it at `tilt` degrees.
 //
-// Dimensions come from Guition's drawing (134 × 80 mm board, M3 holes at 128 × 74 mm,
-// active area 108 × 64.8 mm). The one number the drawing doesn't give is the depth
-// from the glass front to the board's front face (`stack`): measure yours and set it.
+// Coordinates: x right and y up as you look at the screen, in board coordinates
+// (the board's bottom-left corner is 0,0). z points at you; the front face is z=0
+// and depth d into the case is z = -d.
 //
-// Coordinates: X to the right and Y up, as seen from the front, with the board's
-// bottom-left corner at (0, 0). Z runs from the front face (z = 0) toward the back.
-//
-// Export one part:  openscad -D 'part="front"' -o front.stl khari_case.scad
+// Export:  openscad -D 'part="front"' -o stl/khari-front.stl khari_case.scad
+// Parts:   front | back | stand | all | exploded | section | case
 
-part = "all";            // "front", "back", "stand", "all" (assembled), "exploded"
+part = "all";
 
-/* [Board] */
-pcb_w = 134;             // outline including the corner ears
+/* [Board, from Guition's drawing and a case known to fit] */
+pcb_w = 134;             // including the corner ears
 pcb_h = 80;
 pcb_t = 1.6;
-hole_inset = 3;          // hole centres 3 mm in from each edge (128 × 74 mm apart)
-stack = 5.5;             // glass front to the board's front face: MEASURE THIS
-back_parts = 6.5;        // tallest part on the back of the board (headers ~5.5 mm)
+holes = [[3, 3], [131, 3], [3, 77], [131, 77]];   // M3, 3.2 mm
+ear_r = 3;
 
-// Active area (108 × 64.8) centre, from the front view.
-aa_w = 108;
-aa_h = 64.8;
-aa_cx = 67.9;
-aa_cy = 42.4;
-window_margin = 1.0;     // extra opening around the active area on every side
+// The glass (with the LCD behind it) passes through the window and sits flush;
+// the board's front face rests on a ledge `stack` behind the front.
+glass = [121.1, 76.5];
+glass_c = [67, 40.25];
+stack = 5.3;
+back_room = 5.5;         // tallest parts on the back of the board (USB-C, JSTs)
 
-// USB-C on the left edge, on the back of the board; its face sits ~5 mm in from the ears.
-usb_cy = 39.5;
-usb_w = 12.8;            // opening for the plug's moulded grip
-usb_h = 7.4;
-usb_z_off = 1.65;        // its centre, behind the board's back face
-
-// Openings for the connectors along the edges, from Guition's drawing (front view).
-// [edge, from, to]: edge "bottom"/"top" give X ranges, "left" gives a Y range.
-// Each is a notch from just behind the board to the rim; the back's lip closes the top.
+// Openings, as you look at the screen. [edge, from, to, depth from, depth to]:
+// "bottom"/"top" give an x range, "left" a y range; depths are from the front.
+pb = stack + pcb_t;      // the board's back face
 port_cuts = [
-  ["bottom", 12.0, 16.7],   // SW1, battery power switch
-  ["bottom", 18.4, 41.3],   // P5 (SH 1.0, I2C) and P4 (I2C: GND 3V3 IO17 IO18)
-  ["bottom", 43.8, 55.9],   // P3 (UART1 / USB: IO17 IO18 IO19 IO20)
-  ["bottom", 58.7, 70.9],   // P2 (SPI: IO19 IO11 IO12 IO13)
-  ["bottom", 74.0, 92.0],   // microSD slot (sticks out ~2 mm past the board)
-  ["top",     7.5, 17.7],   // P7, battery (JST 1.25)
-  ["top",    27.9, 39.3],   // P6, speaker (JST 1.25)
-  ["left",   15.3, 28.1],   // P1, 5 V power and UART (JST 1.25, 4 pin)
+  ["left",    34.1, 47.5, stack - 0.5, stack + 6.5],  // USB-C (plug grip)
+  ["left",    15.3, 28.1, pb - 0.3, pb + 4.6],        // P1: 5 V in and UART (JST 1.25)
+  ["bottom",  12.0, 16.7, pb - 0.3, pb + 4.0],        // SW1: battery power switch
+  ["bottom",  18.4, 41.3, pb - 0.3, pb + 4.6],        // P5 (SH 1.0) and P4 (I2C)
+  ["bottom",  43.8, 55.9, pb - 0.3, pb + 4.6],        // P3: UART1 / USB
+  ["bottom",  58.7, 70.9, pb - 0.3, pb + 4.6],        // P2: SPI
+  ["bottom",  74.0, 92.0, pb - 0.2, pb + 3.6],        // microSD
+  ["top",      7.5, 17.7, pb - 0.3, pb + 4.6],        // P7: battery
+  ["top",     27.9, 39.3, pb - 0.3, pb + 4.6],        // P6: speaker
 ];
-port_z0 = 0.5;            // notches start this far in front of the board's back face
+fpc = [102, 126];        // the LCD's ribbon wraps the bottom edge here
 
-// RST and BOOT buttons, pressed through pin holes in the back.
 buttons = [["RST", 126.0, 24.8], ["BOOT", 126.0, 18.3]];
 button_hole_d = 2.8;
 
-// The LCD's ribbon wraps around the bottom edge here.
-fpc_x0 = 103;
-fpc_x1 = 125;
-
 /* [Case] */
-clr = 0.35;              // gap between the board and the case, each side
+clr = 0.3;               // around the board's ears
+clr_bottom = 2.3;        // room for the microSD card, which sticks out ~2 mm
+clr_top = 1.2;
 wall = 2.4;
-face = 1.6;              // bezel thickness in front of the glass
-back_t = 2.4;
-corner_r = 5;
-edge_ch = 1.2;           // chamfer on the outer front and back edges
-lip_h = 1.6;             // locating lip on the back that slips inside the front
+pocket_r = 5;
+front_round = 1.0;       // round-over on the front edge
+split = pb + back_room;  // where the front shell meets the back pod
+taper = 3.5;             // how far the back pod steps in, each side
+pod = 5.0;               // depth of the back pod
+back_round = 1.0;
+back_t = 2.0;
+lip_h = 1.0;
 lip_t = 1.2;
 lip_gap = 0.25;
-post_r = 2.8;
-pilot_d = 2.5;           // for M3 self-tapping into PLA/PETG
+groove_d = 3.0;          // accent line around the side, this far back
+pilot_d = 2.5;           // M3 self-tapping; 3.8-4.0 for heat-set inserts
+pilot_skin = 1.6;        // material left in front of the pilot hole
+screw_len = 12;
 screw_d = 3.4;
 head_d = 6.4;
-head_depth = 2.0;
-logo_y = 58;             // logo centre on the back (board coordinates)
+boss_r = ear_r;
+logo_c = [67, 52];
 
 /* [Stand] */
-tilt = 55;               // screen angle from the desk, in degrees
-stand_w = 100;
+tilt = 55;               // screen angle from the desk
+stand_w = 90;
 stand_base = 4;          // material under the case
-stand_rest = 46;         // how far up the case's back the rest reaches
-stand_lip = 7;           // how far the front lip rises over the bezel
-stand_depth = 48;        // footprint behind the case's back edge
+stand_lip = 7;           // how far the front lip rises up the glass
+stand_lip_t = 3.4;
+rest_at = 46;            // where the back rests, from the case's bottom edge
+stand_band = 5;          // thickness of the open frame
+stand_round = 1.4;
 
 $fn = 64;
 
-// Derived
-in_w = pcb_w + 2 * clr;
-in_h = pcb_h + 2 * clr;
-out_w = in_w + 2 * wall;
-out_h = in_h + 2 * wall;
-pcb_front = face + stack;                 // z of the board's front face
-pcb_back = pcb_front + pcb_t;
-tray_d = pcb_back + back_parts;           // front part depth (interior is open at the back)
-case_t = tray_d + back_t;                 // overall thickness
-holes = [[hole_inset, hole_inset], [pcb_w - hole_inset, hole_inset],
-         [hole_inset, pcb_h - hole_inset], [pcb_w - hole_inset, pcb_h - hole_inset]];
+depth = split + pod;
+x0 = -clr - wall;  x1 = pcb_w + clr + wall;
+y0 = -clr_bottom - wall;  y1 = pcb_h + clr_top + wall;
+outer_r = pocket_r + wall;
 
-// ---------------------------------------------------------------------------
-module rrect(w, h, r) {  // rounded rectangle, bottom-left at the origin
-  translate([r, r]) offset(r = r) square([w - 2 * r, h - 2 * r]);
+// ---------- helpers ----------
+
+module rrect(a, b, r) {   // rounded rectangle from corner a to corner b
+  translate([a[0] + r, a[1] + r]) offset(r = r) square([b[0] - a[0] - 2 * r, b[1] - a[1] - 2 * r]);
+}
+module outline() rrect([x0, y0], [x1, y1], outer_r);
+module pocket_outline() rrect([-clr, -clr_bottom], [pcb_w + clr, pcb_h + clr_top], pocket_r);
+module slab(d0, d1) translate([x0 - 5, y0 - 5, -d1]) cube([x1 - x0 + 10, y1 - y0 + 10, d1 - d0]);
+
+// How far the outline steps in at depth d: a round-over at the front, straight
+// sides to the split, a taper to the back and a small round-over there.
+function inset(d) =
+  d < front_round ? front_round - sqrt(pow(front_round, 2) - pow(front_round - d, 2)) :
+  d <= split ? 0 :
+  taper * (d - split) / pod +
+    (d > depth - back_round ? back_round - sqrt(pow(back_round, 2) - pow(d - depth + back_round, 2)) : 0);
+
+samples = concat([for (i = [0:6]) front_round * i / 6], [split],
+                 [for (i = [0:6]) depth - back_round + back_round * i / 6]);
+
+module body(grow = 0) {   // the whole outer shape, grown or shrunk
+  hull() for (d = samples)
+    translate([0, 0, -d - 0.005]) linear_extrude(0.01) offset(delta = grow - inset(d)) outline();
 }
 
-// Outer body of the case between z0 and z1, centred on the board, with chamfered ends.
-module body(z0, z1, ch0 = 0, ch1 = 0) {
-  translate([-clr - wall, -clr - wall, 0])
-    hull() {
-      translate([0, 0, z0 + ch0]) linear_extrude(z1 - z0 - ch0 - ch1) rrect(out_w, out_h, corner_r);
-      if (ch0 > 0) translate([ch0, ch0, z0]) linear_extrude(0.01) rrect(out_w - 2 * ch0, out_h - 2 * ch0, corner_r - ch0);
-      if (ch1 > 0) translate([ch1, ch1, z1 - 0.01]) linear_extrude(0.01) rrect(out_w - 2 * ch1, out_h - 2 * ch1, corner_r - ch1);
-    }
+// A rounded slot through a wall, in the plane of that wall.
+module slot(edge, a, b, d0, d1) {
+  r = min(1.5, (d1 - d0) / 2, (b - a) / 2);
+  hull() for (u = [a + r, b - r], d = [d0 + r, d1 - r]) {
+    if (edge == "bottom") translate([u, -clr_bottom + 1, -d]) rotate([90, 0, 0]) cylinder(r = r, h = wall + 3);
+    if (edge == "top") translate([u, pcb_h + clr_top - 1, -d]) rotate([-90, 0, 0]) cylinder(r = r, h = wall + 3);
+    if (edge == "left") translate([-clr + 1, u, -d]) rotate([0, -90, 0]) cylinder(r = r, h = wall + 3);
+  }
 }
 
-module pocket(z0, z1) {
-  translate([-clr, -clr, z0]) linear_extrude(z1 - z0) rrect(in_w, in_h, 1);
-}
+// ---------- front shell ----------
 
-// ---------------------------------------------------------------------------
 module front() {
+  difference() {
+    intersection() { body(); slab(0, split); }
+    // Window for the glass, with a small chamfer at the face.
+    hull() {
+      translate([glass_c[0], glass_c[1], -stack - 0.01]) linear_extrude(stack - 0.4)
+        square(glass, center = true);
+      translate([glass_c[0], glass_c[1], -0.41]) linear_extrude(0.42)
+        offset(delta = 0.5) square(glass, center = true);
+    }
+    // The board's pocket behind the ledge.
+    translate([0, 0, -split - 1]) linear_extrude(split + 1 - stack) pocket_outline();
+    // Relief for the LCD ribbon where it wraps the board's bottom edge.
+    translate([fpc[0], -clr_bottom, -stack - 0.01]) cube([fpc[1] - fpc[0], glass_c[1] - glass[1] / 2 + clr_bottom, 0.8]);
+    // Pilot holes in the ledge for the screws, blind so nothing shows in front.
+    for (h = holes) translate([h[0], h[1], -stack - 0.01]) cylinder(d = pilot_d, h = stack - pilot_skin);
+    for (c = port_cuts) slot(c[0], c[1], c[2], c[3], c[4]);
+    // Accent groove around the side.
+    difference() {
+      intersection() { body(1); slab(groove_d, groove_d + 0.7); }
+      body(-0.45);
+    }
+  }
+}
+
+// ---------- back pod ----------
+
+module vents() {
+  w = 2.4; h = 11; lean = 4; pitch = 6.2; n = 11;
+  start = logo_c[0] - (n - 1) * pitch / 2;
+  for (i = [0:n - 1]) translate([start + i * pitch - (w + lean) / 2, 63])
+    polygon([[0, 0], [w, 0], [w + lean, h], [lean, h]]);
+}
+
+module back() {
+  seat = pilot_skin + screw_len;      // depth of the screw-head seat
   difference() {
     union() {
       difference() {
-        body(0, tray_d, edge_ch, 0);
-        pocket(face, tray_d + 1);
+        intersection() { body(); slab(split, depth); }
+        intersection() { body(-wall); slab(split - 1, depth - back_t); }
       }
-      // Posts that hold the board's corner ears.
-      for (h = holes) translate([h[0], h[1], face - 0.01]) cylinder(r = post_r, h = stack + 0.01);
-    }
-    // Screen window, bevelled toward the front.
-    wx = aa_w + 2 * window_margin;
-    wy = aa_h + 2 * window_margin;
-    hull() {
-      translate([aa_cx - wx / 2, aa_cy - wy / 2, face - 0.01]) linear_extrude(0.02) rrect(wx, wy, 1.5);
-      translate([aa_cx - wx / 2 - face, aa_cy - wy / 2 - face, -0.01]) linear_extrude(0.02) rrect(wx + 2 * face, wy + 2 * face, 1.5 + face);
-    }
-    translate([0, 0, -1]) linear_extrude(face + 2)
-      translate([aa_cx - wx / 2, aa_cy - wy / 2]) rrect(wx, wy, 1.5);
-    // Pilot holes for the screws.
-    for (h = holes) translate([h[0], h[1], face + 0.8]) cylinder(d = pilot_d, h = stack + 1);
-    // USB-C: a notch in the left wall for the plug's grip, open at the rim (the back
-    // closes it), so there's no thin bridge over it.
-    usb_z = pcb_back + usb_z_off;
-    translate([-clr - wall - 1, usb_cy, usb_z]) rotate([0, 90, 0])
-      linear_extrude(wall + clr + 4) offset(r = 2) square([usb_h - 4, usb_w - 4], center = true);
-    translate([-clr - wall - 1, usb_cy - usb_w / 2, usb_z]) cube([wall + clr + 4, usb_w, tray_d]);
-    // Connector openings along the edges.
-    for (c = port_cuts) {
-      z0 = pcb_back - port_z0;
-      if (c[0] == "bottom") translate([c[1], -clr - wall - 1, z0]) cube([c[2] - c[1], wall + 1.5, tray_d]);
-      if (c[0] == "top") translate([c[1], pcb_h + clr - 0.5, z0]) cube([c[2] - c[1], wall + 1.5, tray_d]);
-      if (c[0] == "left") translate([-clr - wall - 1, c[1], z0]) cube([wall + 1.5, c[2] - c[1], tray_d]);
-    }
-    // Room for the LCD ribbon where it wraps around the bottom edge.
-    translate([fpc_x0, -clr - 1.2, pcb_front - 1]) cube([fpc_x1 - fpc_x0, 1.3, pcb_t + 3]);
-  }
-}
-
-// ---------------------------------------------------------------------------
-module back() {
-  difference() {
-    union() {
-      body(tray_d, case_t, 0, edge_ch);
-      // Lip that slips inside the front's walls.
-      translate([0, 0, tray_d - lip_h])
+      // Lip that drops inside the front shell.
+      translate([0, 0, -split]) linear_extrude(lip_h)
         difference() {
-          translate([-clr + lip_gap, -clr + lip_gap, 0]) linear_extrude(lip_h + 0.01) rrect(in_w - 2 * lip_gap, in_h - 2 * lip_gap, 1);
-          translate([-clr + lip_gap + lip_t, -clr + lip_gap + lip_t, -1]) linear_extrude(lip_h + 2) rrect(in_w - 2 * (lip_gap + lip_t), in_h - 2 * (lip_gap + lip_t), 0.5);
+          offset(delta = -lip_gap) pocket_outline();
+          offset(delta = -lip_gap - lip_t) pocket_outline();
         }
-      // Bosses that press the board's ears against the posts.
-      for (h = holes) translate([h[0], h[1], pcb_back]) cylinder(r = 3, h = back_parts + 0.01);
+      // Bosses that press the board's ears onto the ledge.
+      for (h = holes) translate([h[0], h[1], -(depth - back_t + 0.5)])
+        cylinder(r = boss_r, h = depth - back_t + 0.5 - pb - 0.1);
     }
-    // Screw holes, counterbored from the outside.
     for (h = holes) {
-      translate([h[0], h[1], pcb_back - 1]) cylinder(d = screw_d, h = case_t);
-      translate([h[0], h[1], case_t - head_depth]) cylinder(d = head_d, h = head_depth + 1);
+      translate([h[0], h[1], -depth - 1]) cylinder(d = screw_d, h = depth);
+      translate([h[0], h[1], -depth - 1]) cylinder(d = head_d, h = depth + 1 - seat);
     }
-    // Keep the lip clear of the USB-C plug and the microSD opening.
-    translate([-clr - wall - 1, usb_cy - usb_w / 2 - 1, tray_d - lip_h - 1]) cube([wall + clr + 3, usb_w + 2, lip_h + 1]);
-    // Pin holes for the RST and BOOT buttons, labelled.
+    // Pin holes for RST and BOOT, labelled.
     for (b = buttons) {
-      translate([b[1], b[2], tray_d - 1]) cylinder(d = button_hole_d, h = back_t + 2);
-      translate([b[1] - 3.2, b[2], case_t - 0.5]) linear_extrude(1) mirror([1, 0])
+      translate([b[1], b[2], -depth - 1]) cylinder(d = button_hole_d, h = back_t + 2);
+      translate([b[1] - 3.2, b[2], -depth - 0.01]) linear_extrude(0.6) mirror([1, 0])
         text(b[0], size = 2.6, font = "Helvetica Neue:style=Bold", halign = "left", valign = "center");
     }
-    // Vents along the top.
-    for (i = [0:8]) translate([pcb_w / 2 - 36 + i * 9, pcb_h - 7.5, tray_d - 1])
-      linear_extrude(back_t + 2) offset(r = 1.2) square([3.6 - 2.4, 9 - 2.4], center = true);
-    // Logo, debossed into the outer face, above where the stand's rest ends.
-    translate([pcb_w / 2, logo_y, case_t - 0.6])
-      linear_extrude(1) mirror([1, 0]) text("खरी", size = 13, font = "Kohinoor Devanagari:style=Semibold",
-                                           halign = "center", valign = "center");
+    translate([0, 0, -depth - 1]) linear_extrude(back_t + 2) vents();
+    // The logo, mirrored so it reads from behind.
+    translate([logo_c[0], logo_c[1], -depth - 0.01]) linear_extrude(0.7) mirror([1, 0])
+      text("खरी", size = 12, font = "Kohinoor Devanagari:style=Semibold", halign = "center", valign = "center");
   }
 }
 
-// ---------------------------------------------------------------------------
-// The stand's side profile, in the stand's own frame: x runs back from the case's
-// back-bottom edge, y up from the desk.
-function u() = [cos(tilt), sin(tilt)];          // up along the case's back
-function f() = [-sin(tilt), cos(tilt)];         // across the case's bottom, toward the front
+// ---------- stand ----------
 
-module case_profile(grow = 0) {
-  p0 = [0, stand_base];
-  p1 = p0 + case_t * f();
-  p2 = p1 + out_h * u();
-  p3 = p0 + out_h * u();
-  offset(delta = grow) polygon([p0, p1, p2, p3]);
+ct = cos(tilt); st = sin(tilt);
+case_h = y1 - y0;
+
+// The case's side profile: (height from its bottom edge, depth).
+case_profile_pts = concat(
+  [for (d = samples) [inset(d), d]],
+  [for (i = [len(samples) - 1:-1:0]) [case_h - inset(samples[i]), samples[i]]]);
+function place(p) = [p[0] * ct + p[1] * st, p[0] * st - p[1] * ct];
+lowest = min([for (p = case_profile_pts) place(p)[1]]);
+lift = stand_base - lowest;
+function at(p) = place(p) + [0, lift];
+
+module case_side(grow = 0)
+  offset(r = grow) polygon([for (p = case_profile_pts) at(p)]);
+
+lip_pt = at([stand_lip, 0]) + (stand_lip_t / 2 + 0.3) * [-st, ct];
+tip_r = 4;
+tip_pt = at([rest_at, depth]) + (tip_r + 0.3) * [st, -ct];
+front_foot = [at([0, 0])[0] - stand_lip_t - 1.5, 3];
+back_foot = [tip_pt[0] + 8, 3];
+
+module stand_hull() hull() {
+  translate(lip_pt) circle(d = stand_lip_t);
+  translate(front_foot) circle(r = 3);
+  translate(tip_pt) circle(r = tip_r);
+  translate(back_foot) circle(r = 3);
 }
 
 module stand_profile() {
-  p0 = [0, stand_base];
-  p1 = p0 + case_t * f();
-  lip_out = p1 + 3 * f();
-  rest = p0 + stand_rest * u();
-  rest_out = rest - 5 * f();
   difference() {
-    offset(r = 1.5) offset(delta = -1.5) polygon([
-      [lip_out[0], 0],
-      lip_out,
-      lip_out + stand_lip * u(),
-      p1 + stand_lip * u(),
-      p1, p0, rest,
-      rest_out,
-      [stand_depth, 0]]);
-    case_profile(0.3);
+    stand_hull();
+    case_side(0.3);
+    // Open the frame up.
+    difference() {
+      offset(r = 5) offset(delta = -stand_band - 5) stand_hull();
+      case_side(0.3 + stand_band);
+    }
   }
 }
 
-module stand() {
-  rotate([90, 0, 0]) translate([0, 0, -stand_w / 2]) linear_extrude(stand_w) stand_profile();
+// A rounded window through the back leg, so the stand reads as an open frame.
+module back_window() {
+  dir = (back_foot - tip_pt) / norm(back_foot - tip_pt);
+  nrm = [dir[1], -dir[0]];
+  len_ = norm(back_foot - tip_pt);
+  r = 9; m = stand_w * 0.2;
+  hull() for (t = [len_ * 0.22 + r, len_ * 0.78 - r], x = [m + r, stand_w - m - r]) {
+    c = tip_pt + t * dir;
+    translate([x, c[0], c[1]]) multmatrix([[1, 0, 0, 0], [0, nrm[0], dir[0], 0], [0, nrm[1], dir[1], 0], [0, 0, 0, 1]])
+      rotate([-90, 0, 0]) cylinder(r = r, h = 30, center = true);
+  }
 }
 
-// ---------------------------------------------------------------------------
-// The modules above are built with z as depth from the front face, which is a mirror
-// image when seen from the front. true_frame() turns that into the real part: front
-// face at z = case_t facing +Z, X to the right and Y up as you look at the screen.
-module true_frame() { translate([0, 0, case_t]) mirror([0, 0, 1]) children(); }
+module stand() {   // in the assembled frame: x across, y back, z up
+  translate([pcb_w / 2 - stand_w / 2, 0, 0]) difference() {
+    translate([stand_round, 0, 0]) rotate([90, 0, 90])
+      minkowski() {
+        linear_extrude(stand_w - 2 * stand_round) offset(delta = -stand_round) stand_profile();
+        sphere(r = stand_round, $fn = 16);
+      }
+    back_window();
+  }
+}
 
-// Puts the real case on the stand: back-bottom edge on the stand's seat, screen
-// tilted `tilt` degrees from the desk, facing -X (the user sits at -X).
+// The case in the stand's frame: a rotation, not a mirror.
 module on_stand() {
-  multmatrix([[0, cos(tilt), -sin(tilt), 0],
-              [-1, 0, 0, 0],
-              [0, sin(tilt), cos(tilt), stand_base],
-              [0, 0, 0, 1]])
-    translate([-pcb_w / 2, clr + wall, 0]) true_frame() children();
+  multmatrix([[1, 0, 0, 0],
+              [0, ct, -st, -y0 * ct],
+              [0, st, ct, -y0 * st + lift],
+              [0, 0, 0, 1]]) children();
 }
 
-if (part == "front") mirror([1, 0, 0]) front();          // face down on the bed
-else if (part == "back") true_frame() back();             // outer face down on the bed
-else if (part == "stand") rotate([-90, 0, 0]) stand();    // side profile on the bed
-else if (part == "section") {   // cut through the USB-C opening, seen from the side
-  intersection() {
-    union() { color("#2b2d33") true_frame() front(); color("#3a3d45") true_frame() back(); }
-    translate([-20, usb_cy - 0.5, -5]) cube([60, 1, 40]);
-  }
-} else if (part == "port_slice") {   // slice through the walls at connector height
-  intersection() {
-    true_frame() front();
-    translate([-20, -20, case_t - (pcb_back + 2) - 0.5]) cube([pcb_w + 40, pcb_h + 40, 1]);
-  }
-} else if (part == "front_view") {   // the real front part, assembled orientation
-  color("#2b2d33") true_frame() front();
-} else if (part == "exploded") {
-  color("#2b2d33") true_frame() front();
-  color("#3a3d45") translate([0, 0, -30]) true_frame() back();
-} else {
-  color("#2b2d33") on_stand() front();
-  color("#3a3d45") on_stand() back();
-  color("#1f6feb") on_stand() translate([aa_cx - aa_w / 2, aa_cy - aa_h / 2, face - 0.25]) cube([aa_w, aa_h, 0.2]);
-  color("#5a5f6a") stand();
+module glass_mock() color("#0b0d12")
+  translate([glass_c[0], glass_c[1], -stack]) linear_extrude(stack - 0.05) offset(delta = -0.1) square(glass, center = true);
+
+// ---------- parts ----------
+
+if (part == "front") rotate([180, 0, 0]) front();               // face down
+else if (part == "back") translate([0, 0, depth]) back();        // outer face down
+else if (part == "stand")                                        // on its side
+  translate([0, 0, -(pcb_w / 2 - stand_w / 2)]) rotate([0, -90, 0]) stand();
+else if (part == "profile") {   // stand side profile, with the case in outline
+  color("#3a3d45") stand_profile();
+  color("red") translate([0, 0, 1]) difference() { case_side(0.6); case_side(0); }
+}
+else if (part == "section") {   // cut through the USB-C opening, left end, seen from below
+  color("#3a3d45") projection(cut = true) rotate([-90, 0, 0]) translate([0, -40.8, 0]) front();
+  color("#8a8e98") projection(cut = true) rotate([-90, 0, 0]) translate([0, -40.8, 0]) back();
+}
+else if (part == "exploded") {
+  color("#2b2d33") front();
+  color("#3a3d45") translate([0, 0, -30]) back();
+}
+else if (part == "case") { color("#2b2d33") front(); color("#2b2d33") back(); glass_mock(); }
+else {   // all: assembled on the stand
+  on_stand() { color("#2b2d33") front(); color("#24262b") back(); glass_mock(); }
+  color("#3a3d45") stand();
 }
