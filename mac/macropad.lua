@@ -764,6 +764,9 @@ function M.pushStates(force)
   if any then send({ type = "state", states = changed }) end
 end
 
+-- Debug: ask the board to run a test action, e.g. macropad.debug("stats").
+function M.debug(what) send({ type = "debug", ["do"] = what }) end
+
 -- Re-reads config.json and sends the new layout to the board.
 function M.reloadConfig()
   M.config = loadConfig()
@@ -881,6 +884,11 @@ local function onMessage(raw)
       send({ type = "image", key = key, part = i, parts = parts,
              data = b64:sub((i - 1) * chunk + 1, i * chunk) })
     end
+    return ""
+  elseif msg.type == "log" then
+    -- Debug replies from the board: kept in macropad/board.log.
+    local f = io.open(M.dir .. "/board.log", "a")
+    if f then f:write(os.date("%H:%M:%S "), tostring(msg.text), "\n"); f:close() end
     return ""
   elseif msg.type == "press" then
     local b = byId[msg.id]

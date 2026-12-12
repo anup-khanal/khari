@@ -37,6 +37,10 @@ static DRAM_ATTR uint8_t *s_fb;
 static DRAM_ATTR volatile uint32_t s_fills, s_slow, s_skips, s_max_cycles;
 static DRAM_ATTR volatile bool s_preload = true;
 
+// Gap between one refill starting and the next (within a frame): if the interrupt
+// starts late, the gap grows past one refill period even when each refill is quick.
+static DRAM_ATTR volatile uint32_t s_last_start, s_max_gap, s_late;
+
 void st7262_refill_stats(uint32_t *fills, uint32_t *slow, uint32_t *skips, uint32_t *max_pct)
 {
     *fills = s_fills; *slow = s_slow; *skips = s_skips; *max_pct = s_max_cycles * 100 / REFILL_CYCLES;
@@ -45,10 +49,23 @@ void st7262_refill_stats(uint32_t *fills, uint32_t *slow, uint32_t *skips, uint3
 
 void st7262_set_preload(bool on) { s_preload = on; }
 
+void st7262_gap_stats(uint32_t *late, uint32_t *max_gap_pct)
+{
+    *late = s_late; *max_gap_pct = s_max_gap * 100 / REFILL_CYCLES;
+    s_late = s_max_gap = 0;
+}
+
 static bool IRAM_ATTR st7262_bounce_fill(esp_lcd_panel_handle_t panel, void *bounce_buf, int pos_px, int len_bytes, void *user_ctx)
 {
     const uint32_t t0 = esp_cpu_get_cycle_count();
     s_fills++;
+    if (pos_px != 0)
+    {
+        const uint32_t gap = t0 - s_last_start;
+        if (gap > s_max_gap) s_max_gap = gap;
+        if (gap > REFILL_CYCLES * 3 / 2) s_late++;
+    }
+    s_last_start = t0;
     if (spi_flash_cache_enabled())
     {
         memcpy(bounce_buf, s_fb + pos_px * 2, len_bytes);

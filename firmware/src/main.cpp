@@ -1,4 +1,8 @@
 #include <Arduino.h>
+#include <WiFi.h>
+#include <ArduinoJson.h>
+#include <esp_lcd_panel_rgb.h>
+#include "net.h"
 #include <esp32_smartdisplay.h>
 
 #include <map>
@@ -6,14 +10,47 @@
 extern "C" const uint8_t* st7262_framebuffer(void);
 extern "C" void st7262_refill_stats(uint32_t*, uint32_t*, uint32_t*, uint32_t*);
 extern "C" void st7262_set_preload(bool);
+extern "C" void st7262_gap_stats(uint32_t*, uint32_t*);
 extern "C" void st7262_flush_stats(uint32_t*, uint32_t*, uint32_t*, uint32_t*);
 
-// Debug: redraw the whole screen (serial 'I', or {"type":"debug","do":"redraw"} from the Mac).
+// Debug actions, from serial or as {"type":"debug","do":...} from the Mac over Wi-Fi
+// (opening the serial port restarts the board, which hides a glitch in progress).
+// Replies are printed and sent to the Mac as {"type":"log","text":...}.
+static void debug_reply(const char* text) {
+  Serial.println(text);
+  JsonDocument doc;
+  doc["type"] = "log";
+  doc["text"] = text;
+  net_send(doc);
+}
+
 static void debug_action(const char* what) {
+  char buf[200];
+  auto panel = static_cast<esp_lcd_panel_handle_t>(lv_display_get_user_data(lv_display_get_default()));
   if (strcmp(what, "redraw") == 0) {
     lv_obj_invalidate(lv_screen_active());
     lv_obj_invalidate(lv_layer_top());
-    Serial.println("debug: redrew the whole screen");
+    debug_reply("redrew the whole screen");
+  } else if (strcmp(what, "stats") == 0) {
+    uint32_t fills, slow, skips, max_pct, flushes, px, y1, y2;
+    st7262_refill_stats(&fills, &slow, &skips, &max_pct);
+    st7262_flush_stats(&flushes, &px, &y1, &y2);
+    snprintf(buf, sizeof buf, "up %lus; refills %lu, slow %lu, skipped %lu, slowest %lu%%; redraws %lu (%lu px)",
+             (unsigned long)(millis() / 1000), (unsigned long)fills, (unsigned long)slow, (unsigned long)skips,
+             (unsigned long)max_pct, (unsigned long)flushes, (unsigned long)px);
+    debug_reply(buf);
+  } else if (strcmp(what, "preload_on") == 0 || strcmp(what, "preload_off") == 0) {
+    st7262_set_preload(what[9] == 'n');
+    debug_reply(what);
+  } else if (strncmp(what, "pclk", 4) == 0) {  // "pclk16": pixel clock in MHz
+    const int mhz = atoi(what + 4);
+    snprintf(buf, sizeof buf, "pixel clock %d MHz: %d", mhz, (int)esp_lcd_rgb_panel_set_pclk(panel, mhz * 1000000));
+    debug_reply(buf);
+  } else if (strcmp(what, "panel_restart") == 0) {
+    snprintf(buf, sizeof buf, "panel restart: %d", (int)esp_lcd_rgb_panel_restart(panel));
+    debug_reply(buf);
+  } else {
+    debug_reply("unknown debug action");
   }
 }
 
@@ -109,6 +146,10 @@ void loop() {
     } else if (c == 'H') {
       uint32_t fills, slow, skips, max_pct;
       st7262_refill_stats(&fills, &slow, &skips, &max_pct);
+      uint32_t late, gap_pct;
+      st7262_gap_stats(&late, &gap_pct);
+      Serial.printf("refill starts: late %lu, longest gap %lu%% of a refill period\n",
+                    (unsigned long)late, (unsigned long)gap_pct);
       uint32_t flushes, px, y1, y2;
       st7262_flush_stats(&flushes, &px, &y1, &y2);
       Serial.printf("redraws: %lu flushes, %lu pixels, rows %lu-%lu\n", (unsigned long)flushes,
@@ -119,6 +160,18 @@ void loop() {
                     (unsigned long)(millis() / 1000),
                     heap_caps_get_free_size(MALLOC_CAP_INTERNAL), heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
                     heap_caps_get_free_size(MALLOC_CAP_SPIRAM), heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
+    } else if (c == 'L' || c == 'M') {  // Wi-Fi transmit power low / max
+      WiFi.setTxPower(c == 'L' ? WIFI_POWER_8_5dBm : WIFI_POWER_19_5dBm);
+      Serial.printf("wifi tx power %s (%d)\n", c == 'L' ? "low" : "max", (int)WiFi.getTxPower());
+    } else if (c == 'W' || c == 'w') {  // Wi-Fi power saving on / off
+      WiFi.setSleep(c == 'W');
+      Serial.printf("wifi power saving %s\n", c == 'W' ? "on" : "off");
+    } else if (c >= '1' && c <= '5') {  // pixel clock: 1=10, 2=12, 3=14 (normal), 4=16, 5=18 MHz
+      char what[8];
+      snprintf(what, sizeof what, "pclk%d", 10 + (c - '1') * 2);
+      debug_action(what);
+    } else if (c == 'R') {
+      debug_action("panel_restart");
     } else if (c == 'I') {
       debug_action("redraw");
     } else if (c == 'K' || c == 'k') {
