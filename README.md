@@ -71,6 +71,13 @@ board (LVGL) --tap--> ws://your-mac:8765/ws --> Hammerspoon --> keystroke / app 
    ```
    Uploads run at 115200 baud and take about 2 minutes. Faster speeds hit serial noise on this board.
 
+## Case
+
+A printable case and desk stand are in [`case/`](case/README.md): a bezel, a back plate and a stand that holds
+the screen at 55°. All three print without supports.
+
+![Case on its stand](docs/case/assembled.png)
+
 ## Configurator
 Choose **Configure…** from the खरी menu. It's a window that shows the board as it will look:
 
