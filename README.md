@@ -180,3 +180,11 @@ To add one:
 - Bluetooth keyboard fallback for when the Mac helper isn't running.
 - Pages that switch with the frontmost app (Hammerspoon `hs.application.watcher`).
 - Show build or CI status on buttons.
+
+## License
+Khari is licensed under the [GNU General Public License v3.0](LICENSE).
+
+Bundled third-party parts keep their own licenses:
+- [esp32-smartdisplay](https://github.com/rzeldent/esp32-smartdisplay) in `firmware/lib/esp32_smartdisplay`: GPL-3.0, with local changes listed in its `PATCHED.md`.
+- Material Symbols: Apache 2.0 (`tools/fonts/src/MaterialSymbols-LICENSE.txt`).
+- Inter: SIL Open Font License (`tools/fonts/src/Inter-OFL.txt`).
