@@ -10,12 +10,27 @@ A 3D-printable case for the Guition JC8048W550C, with a separate stand that hold
 
 | File | What it is | Print it |
 |---|---|---|
-| `stl/khari-front.stl` | Bezel tray: holds the screen, with openings for USB-C and the microSD card | Face down |
-| `stl/khari-back.stl` | Back plate with screw bosses, vents and the खरी logo | Outer face down |
+| `stl/khari-front.stl` | Bezel tray: holds the screen, with an opening for every port (below) | Face down |
+| `stl/khari-back.stl` | Back plate with screw bosses, vents, RST/BOOT pin holes and the खरी logo | Outer face down |
 | `stl/khari-stand.stl` | Desk stand; the case sits in it and lifts out | On its side, as exported |
 
 All three print without supports. PLA or PETG, 0.2 mm layers, 3 walls, 15% infill.
 On a Bambu P1S, open the STLs in Bambu Studio and they're already in the right orientation.
+
+## Ports
+
+Every connector on the board has an opening, placed from Guition's drawing (as seen from the front):
+
+| Edge | Opening |
+|---|---|
+| Left | USB-C (power and flashing), P1 (5 V in and UART, JST 1.25 4-pin) |
+| Bottom | Battery power switch, P5 (SH 1.0) and P4 (I2C) together, P3 (UART1/USB), P2 (SPI), microSD card |
+| Top | P7 battery (JST 1.25), P6 speaker (JST 1.25) |
+| Back | Pin holes for **RST** and **BOOT**: press with a paperclip |
+
+![Ports](../docs/case/ports.png)
+
+The stand covers the bottom edge, so lift the case out to use the bottom connectors or the card slot.
 
 ## Before you print: check one number
 

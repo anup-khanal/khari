@@ -39,9 +39,24 @@ usb_w = 12.8;            // opening for the plug's moulded grip
 usb_h = 7.4;
 usb_z_off = 1.65;        // its centre, behind the board's back face
 
-// microSD slot on the bottom edge; it sticks out ~2 mm past the board.
-sd_x0 = 74;
-sd_x1 = 92;
+// Openings for the connectors along the edges, from Guition's drawing (front view).
+// [edge, from, to]: edge "bottom"/"top" give X ranges, "left" gives a Y range.
+// Each is a notch from just behind the board to the rim; the back's lip closes the top.
+port_cuts = [
+  ["bottom", 12.0, 16.7],   // SW1, battery power switch
+  ["bottom", 18.4, 41.3],   // P5 (SH 1.0, I2C) and P4 (I2C: GND 3V3 IO17 IO18)
+  ["bottom", 43.8, 55.9],   // P3 (UART1 / USB: IO17 IO18 IO19 IO20)
+  ["bottom", 58.7, 70.9],   // P2 (SPI: IO19 IO11 IO12 IO13)
+  ["bottom", 74.0, 92.0],   // microSD slot (sticks out ~2 mm past the board)
+  ["top",     7.5, 17.7],   // P7, battery (JST 1.25)
+  ["top",    27.9, 39.3],   // P6, speaker (JST 1.25)
+  ["left",   15.3, 28.1],   // P1, 5 V power and UART (JST 1.25, 4 pin)
+];
+port_z0 = 0.5;            // notches start this far in front of the board's back face
+
+// RST and BOOT buttons, pressed through pin holes in the back.
+buttons = [["RST", 126.0, 24.8], ["BOOT", 126.0, 18.3]];
+button_hole_d = 2.8;
 
 // The LCD's ribbon wraps around the bottom edge here.
 fpc_x0 = 103;
@@ -133,8 +148,13 @@ module front() {
     translate([-clr - wall - 1, usb_cy, usb_z]) rotate([0, 90, 0])
       linear_extrude(wall + clr + 4) offset(r = 2) square([usb_h - 4, usb_w - 4], center = true);
     translate([-clr - wall - 1, usb_cy - usb_w / 2, usb_z]) cube([wall + clr + 4, usb_w, tray_d]);
-    // microSD: opening in the bottom wall (the slot sticks out past the board).
-    translate([sd_x0, -clr - wall - 1, pcb_back - 0.3]) cube([sd_x1 - sd_x0, wall + 2, 3.4]);
+    // Connector openings along the edges.
+    for (c = port_cuts) {
+      z0 = pcb_back - port_z0;
+      if (c[0] == "bottom") translate([c[1], -clr - wall - 1, z0]) cube([c[2] - c[1], wall + 1.5, tray_d]);
+      if (c[0] == "top") translate([c[1], pcb_h + clr - 0.5, z0]) cube([c[2] - c[1], wall + 1.5, tray_d]);
+      if (c[0] == "left") translate([-clr - wall - 1, c[1], z0]) cube([wall + 1.5, c[2] - c[1], tray_d]);
+    }
     // Room for the LCD ribbon where it wraps around the bottom edge.
     translate([fpc_x0, -clr - 1.2, pcb_front - 1]) cube([fpc_x1 - fpc_x0, 1.3, pcb_t + 3]);
   }
@@ -161,7 +181,12 @@ module back() {
     }
     // Keep the lip clear of the USB-C plug and the microSD opening.
     translate([-clr - wall - 1, usb_cy - usb_w / 2 - 1, tray_d - lip_h - 1]) cube([wall + clr + 3, usb_w + 2, lip_h + 1]);
-    translate([sd_x0, -clr - wall - 1, tray_d - lip_h - 1]) cube([sd_x1 - sd_x0, wall + clr + 3, lip_h + 1]);
+    // Pin holes for the RST and BOOT buttons, labelled.
+    for (b = buttons) {
+      translate([b[1], b[2], tray_d - 1]) cylinder(d = button_hole_d, h = back_t + 2);
+      translate([b[1] - 3.2, b[2], case_t - 0.5]) linear_extrude(1) mirror([1, 0])
+        text(b[0], size = 2.6, font = "Helvetica Neue:style=Bold", halign = "left", valign = "center");
+    }
     // Vents along the top.
     for (i = [0:8]) translate([pcb_w / 2 - 36 + i * 9, pcb_h - 7.5, tray_d - 1])
       linear_extrude(back_t + 2) offset(r = 1.2) square([3.6 - 2.4, 9 - 2.4], center = true);
@@ -233,6 +258,13 @@ else if (part == "section") {   // cut through the USB-C opening, seen from the 
     union() { color("#2b2d33") true_frame() front(); color("#3a3d45") true_frame() back(); }
     translate([-20, usb_cy - 0.5, -5]) cube([60, 1, 40]);
   }
+} else if (part == "port_slice") {   // slice through the walls at connector height
+  intersection() {
+    true_frame() front();
+    translate([-20, -20, case_t - (pcb_back + 2) - 0.5]) cube([pcb_w + 40, pcb_h + 40, 1]);
+  }
+} else if (part == "front_view") {   // the real front part, assembled orientation
+  color("#2b2d33") true_frame() front();
 } else if (part == "exploded") {
   color("#2b2d33") true_frame() front();
   color("#3a3d45") translate([0, 0, -30]) true_frame() back();
