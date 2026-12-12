@@ -1,6 +1,7 @@
 {
   "version": 1,
   "logo": "",
+  "sleep_after": 5,
   "pages": [
     {
       "name": "Main",

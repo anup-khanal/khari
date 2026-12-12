@@ -43,5 +43,8 @@ void ui_set_widget(const char* id, JsonObjectConst data);
 // Turns the screen off (backlight off, black screen) until the next tap, which only wakes it.
 void ui_sleep();
 
+// Sleep (as ui_sleep) after this many seconds without a touch; 0 turns it off.
+void ui_set_sleep_after(uint32_t seconds);
+
 // Debug: switch to the next page (wraps around), as a swipe would.
 void ui_debug_next_page();

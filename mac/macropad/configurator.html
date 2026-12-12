@@ -47,6 +47,7 @@ header.top h1 .deva { font-family: "Kohinoor Devanagari", "Devanagari Sangam MN"
   background: var(--panel-2); cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
 }
 .btn:hover { background: #2a2a31; }
+.sleep-pick select { background: transparent; border: 0; color: inherit; font: inherit; cursor: pointer; outline: none; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .btn.primary:hover { background: #2b95ff; }
 .btn.danger { color: var(--danger); }
@@ -218,6 +219,14 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
   <h1>Khari <span class="deva">खरी</span></h1>
   <span class="dirty" id="dirty" title="Unsaved changes"></span>
   <span class="spacer"></span>
+  <label class="btn sleep-pick" title="Turn Khari's screen off after this long without a touch. A tap wakes it.">
+    <span class="sym">brightness_low</span>Sleep after
+    <select id="sleepAfter">
+      <option value="0">Never</option><option value="1">1 min</option><option value="2">2 min</option>
+      <option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option>
+      <option value="30">30 min</option><option value="60">1 hour</option>
+    </select>
+  </label>
   <button class="btn" id="logoBtn"><span class="sym">image</span><span id="logoBtnText">Logo…</span></button>
   <button class="btn" id="logoClear" style="display:none" title="Remove logo"><span class="sym">close</span></button>
   <button class="btn" id="resetBtn" title="Replace your layout with the original one">Reset to defaults</button>
@@ -377,6 +386,7 @@ function normalize(c) {
     }
   }
   if (typeof c.logo !== "string") c.logo = "";
+  c.sleep_after = Number.isFinite(+c.sleep_after) && c.sleep_after !== "" && c.sleep_after !== null ? Math.max(0, +c.sleep_after) : 5;
   c.version = 1;
   return c;
 }
@@ -1182,7 +1192,16 @@ document.addEventListener("keydown", e => {
   }
 });
 
+function renderSleepAfter() {
+  const sel = $("sleepAfter");
+  const v = String(cfg.sleep_after);
+  if (![...sel.options].some(o => o.value === v)) sel.add(new Option(`${v} min`, v));
+  sel.value = v;
+}
+$("sleepAfter").onchange = () => { cfg.sleep_after = +$("sleepAfter").value; setDirty(); };
+
 function renderAll() {
+  renderSleepAfter();
   renderPages();
   renderGrid();
   renderHeader();

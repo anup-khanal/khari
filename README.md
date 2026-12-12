@@ -92,6 +92,7 @@ After editing it, choose **Send layout to board again** from the खरी menu.
 {
   "version": 1,
   "logo": "/path/to/logo.svg",
+  "sleep_after": 5,
   "pages": [
     {
       "name": "Main",
@@ -116,6 +117,7 @@ After editing it, choose **Send layout to board again** from the खरी menu.
 - `color`: the tile color, as `"#RRGGBB"`.
 - `image`: a path to a picture, shown large instead of the icon.
 - `logo`: a picture shown at the top left of the header, up to 160×56. It can be SVG, PNG or anything else macOS can open.
+- `sleep_after`: minutes without a touch before Khari's screen turns off (default 5; `0` never sleeps). A tap wakes it, and that tap doesn't press a button. Set it in the configurator with **Sleep after**.
 
 **Actions**
 
@@ -163,7 +165,8 @@ A custom widget that shows free disk space:
 | board → Mac | `{"type":"hello","device":"jc8048w550c","version":1}` on connect |
 | board → Mac | `{"type":"press","id":"mic"}` |
 | board → Mac | `{"type":"get_image","key":"app:Safari"}` |
-| Mac → board | `{"type":"layout","pages":[…],"logo":"logo:/path","also":[…]}`: the reply to hello. `also` bundles the time, weather and button states. |
+| Mac → board | `{"type":"sleep"}`: turn the screen off until the next tap. |
+| Mac → board | `{"type":"layout","pages":[…],"logo":"logo:/path","sleep_after":300,"also":[…]}`: the reply to hello. `sleep_after` is in seconds. `also` bundles the time, weather and button states. |
 | Mac → board | `{"type":"state","states":{"mic":true}}` (lights buttons up) |
 | Mac → board | `{"type":"image","key":…,"part":1,"parts":3,"data":…}`: base64 32-bit BMP, sent in parts because the board drops messages over 15 KB |
 | Mac → board | `{"type":"widget","id":…,"title","icon","value","detail","progress","image","list"}`: live data for a widget tile; any field can be left out. `list` (lines separated by `\n`) shows up to 3 lines instead of the value |

@@ -695,6 +695,20 @@ static void wake(lv_event_t* e) {
   }
 }
 
+// Auto-sleep: after this many seconds without a touch (0 = never). LVGL counts the time
+// since the last touch; widget and clock updates don't reset it.
+static uint32_t g_sleep_after_s = 0;
+
+static void auto_sleep_check(lv_timer_t*) {
+  if (g_sleep_after_s && lv_display_get_inactive_time(nullptr) >= g_sleep_after_s * 1000) ui_sleep();
+}
+
+void ui_set_sleep_after(uint32_t seconds) {
+  static lv_timer_t* timer = nullptr;
+  g_sleep_after_s = seconds;
+  if (!timer) timer = lv_timer_create(auto_sleep_check, 1000, nullptr);
+}
+
 void ui_sleep() {
   if (g_sleep_cover) return;
   g_sleep_cover = lv_obj_create(lv_layer_top());

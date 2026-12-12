@@ -92,6 +92,7 @@ static void handle(JsonObjectConst doc) {
   if (strcmp(type, "layout") == 0) {
     ui_apply_layout(doc["pages"].as<JsonArrayConst>());
     ui_set_logo(doc["logo"] | "");
+    ui_set_sleep_after(doc["sleep_after"] | 0);
   } else if (strcmp(type, "state") == 0) {
     JsonObjectConst states = doc["states"].as<JsonObjectConst>();
     for (JsonPairConst kv : states) ui_set_active(kv.key().c_str(), kv.value().as<bool>());

@@ -749,7 +749,10 @@ local function layoutMessage()
     end
     if w.data then also[#also + 1] = w.data end
   end
-  return { type = "layout", pages = pages, logo = (logo and logo ~= "") and ("logo:" .. logo) or "", also = also }
+  -- Minutes without a touch before Khari's screen sleeps (0 = never); the board wants seconds.
+  local sleepAfter = tonumber(M.config.sleep_after) or 5
+  return { type = "layout", pages = pages, logo = (logo and logo ~= "") and ("logo:" .. logo) or "",
+           sleep_after = math.max(0, math.floor(sleepAfter * 60)), also = also }
 end
 
 function send(t)
