@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/khari-on-dark.svg">
+    <img src="docs/logo/khari-on-light.svg" alt="खरी" width="320">
+  </picture>
+</p>
+
 # Khari (खरी)
 
 A wireless touch pad for your Mac, built on the Guition JC8048W550C: an ESP32-S3
