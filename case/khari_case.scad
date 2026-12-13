@@ -54,16 +54,18 @@ clr_bottom = 2.3;        // room for the microSD card, which sticks out ~2 mm
 clr_top = 1.2;
 wall = 2.4;
 pocket_r = 5;
-front_round = 1.0;       // round-over on the front edge
+front_ch = 1.0;          // 45-degree chamfer on the front edge (prints face down cleanly)
 split = pb + back_room;  // where the front shell meets the back pod
 taper = 3.5;             // how far the back pod steps in, each side
 pod = 5.0;               // depth of the back pod
-back_round = 1.0;
+back_ch = 1.0;           // 45-degree chamfer on the back edge
 back_t = 2.0;
 lip_h = 1.0;
 lip_t = 1.2;
 lip_gap = 0.25;
 groove_d = 3.0;          // accent line around the side, this far back
+groove_depth = 0.45;
+groove_h = 0.65;         // each flank's height: steeper than 45 degrees
 pilot_d = 2.5;           // M3 self-tapping; 3.8-4.0 for heat-set inserts
 pilot_skin = 1.6;        // material left in front of the pilot hole
 screw_len = 12;
@@ -98,20 +100,26 @@ module outline() rrect([x0, y0], [x1, y1], outer_r);
 module pocket_outline() rrect([-clr, -clr_bottom], [pcb_w + clr, pcb_h + clr_top], pocket_r);
 module slab(d0, d1) translate([x0 - 5, y0 - 5, -d1]) cube([x1 - x0 + 10, y1 - y0 + 10, d1 - d0]);
 
-// How far the outline steps in at depth d: a round-over at the front, straight
-// sides to the split, a taper to the back and a small round-over there.
+// How far the outline steps in at depth d: a chamfer at the front, straight
+// sides to the split, a taper to the back and a small chamfer there.
 function inset(d) =
-  d < front_round ? front_round - sqrt(pow(front_round, 2) - pow(front_round - d, 2)) :
+  d < front_ch ? front_ch - d :
   d <= split ? 0 :
   taper * (d - split) / pod +
-    (d > depth - back_round ? back_round - sqrt(pow(back_round, 2) - pow(d - depth + back_round, 2)) : 0);
+    (d > depth - back_ch ? d - depth + back_ch : 0);
 
-samples = concat([for (i = [0:6]) front_round * i / 6], [split],
-                 [for (i = [0:6]) depth - back_round + back_round * i / 6]);
+samples = concat([0, front_ch], [split],
+                 [depth - back_ch, depth]);
 
 module body(grow = 0) {   // the whole outer shape, grown or shrunk
   hull() for (d = samples)
     translate([0, 0, -d - 0.005]) linear_extrude(0.01) offset(delta = grow - inset(d)) outline();
+}
+
+// The outline between two depths, grown by g0 at the first and g1 at the second.
+module ring_slice(d0, g0, d1, g1) hull() {
+  translate([0, 0, -d0 - 0.005]) linear_extrude(0.01) offset(delta = g0) outline();
+  translate([0, 0, -d1 - 0.005]) linear_extrude(0.01) offset(delta = g1) outline();
 }
 
 // A rounded slot through a wall, in the plane of that wall.
@@ -143,10 +151,11 @@ module front() {
     // Pilot holes in the ledge for the screws, blind so nothing shows in front.
     for (h = holes) translate([h[0], h[1], -stack - 0.01]) cylinder(d = pilot_d, h = stack - pilot_skin);
     for (c = port_cuts) slot(c[0], c[1], c[2], c[3], c[4]);
-    // Accent groove around the side.
+    // Accent groove around the side: a V with steep flanks, so it needs no support.
     difference() {
-      intersection() { body(1); slab(groove_d, groove_d + 0.7); }
-      body(-0.45);
+      intersection() { body(1); slab(groove_d, groove_d + 2 * groove_h); }
+      ring_slice(groove_d, 0, groove_d + groove_h, -groove_depth);
+      ring_slice(groove_d + groove_h, -groove_depth, groove_d + 2 * groove_h, 0);
     }
   }
 }
@@ -166,7 +175,8 @@ module back() {
     union() {
       difference() {
         intersection() { body(); slab(split, depth); }
-        intersection() { body(-wall); slab(split - 1, depth - back_t); }
+        // Hollow, leaving the wall thick enough that the lip stands on it when printed.
+        intersection() { body(-wall - lip_gap - lip_t); slab(split - 1, depth - back_t); }
       }
       // Lip that drops inside the front shell.
       translate([0, 0, -split]) linear_extrude(lip_h)
