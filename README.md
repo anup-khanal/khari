@@ -7,6 +7,8 @@
 
 # Khari (खरी)
 
+*Khari (खरी) is Nepali for chalk.*
+
 A wireless touch pad for your Mac, built on the Guition JC8048W550C: an ESP32-S3
 board with a 5" 800×480 touch screen.
 
