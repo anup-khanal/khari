@@ -9,3 +9,8 @@ tools/fonts/build/
 mac/macropad/Inter.ttf
 mac/macropad/MaterialSymbolsRounded.ttf
 __pycache__/
+
+# Print files are published on MakerWorld, not here
+case/*.stl
+case/*.3mf
+case/stl/

@@ -59,18 +59,16 @@ suit your heat-set inserts (3.8–4.0 mm) and export again.
 ## Changing the design
 
 `khari_case.scad` is parametric. Open it in OpenSCAD to change the tilt (`tilt`), the taper (`taper`), the fit (`clr`),
-the openings (`port_cuts`) or the logo, then export each part:
+the openings (`port_cuts`) or the logo, then export each part to print your own version:
 
 ```
-openscad --export-format binstl -D 'part="front"' -o stl/khari-front.stl khari_case.scad
-openscad --export-format binstl -D 'part="back"'  -o stl/khari-back.stl  khari_case.scad
-openscad --export-format binstl -D 'part="stand"' -o stl/khari-stand.stl khari_case.scad
+openscad --export-format binstl -D 'part="front"' -o khari-front.stl khari_case.scad
+openscad --export-format binstl -D 'part="back"'  -o khari-back.stl  khari_case.scad
+openscad --export-format binstl -D 'part="stand"' -o khari-stand.stl khari_case.scad
 ```
 
 `part="all"` shows it on the stand, `part="exploded"` the front and back apart, `part="profile"` the stand's side
 profile with the case outlined, and `part="section"` a cut through the USB-C opening.
-
-To rebuild the 3MF after exporting the STLs, run `python3 tools/make_3mf.py` from the repo root.
 
 The board's dimension drawing is in Guition's data pack (mirrored in
 [wegi1/ESP32S3-JC8048W550C-I](https://github.com/wegi1/ESP32S3-JC8048W550C-I/tree/main/3-Structure_Diagram)).
