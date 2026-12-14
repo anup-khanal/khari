@@ -16,8 +16,10 @@ holds it at 55° on the desk.
 | `stl/khari-back.stl` | Tapered back with screw bosses, slanted vents, RST/BOOT pin holes and the खरी logo | 139 × 88 × 10 mm | Outer face down |
 | `stl/khari-stand.stl` | Open-frame stand; the case sits in it and lifts out | 90 × 63 × 40 mm | On its side, as exported |
 
+`khari-case.3mf` has all three on one 256 mm plate, already in print orientation. Open it in Bambu Studio or
+OrcaSlicer, or use the STLs to print one part at a time.
+
 All three print without supports. PLA or PETG, 0.2 mm layers, 3 walls, 15% infill.
-On a Bambu P1S, open the STLs in Bambu Studio and they're already in the right orientation.
 
 ![Inside](../docs/case/exploded.png)
 
@@ -66,6 +68,8 @@ openscad --export-format binstl -D 'part="stand"' -o stl/khari-stand.stl khari_c
 
 `part="all"` shows it on the stand, `part="exploded"` the front and back apart, `part="profile"` the stand's side
 profile with the case outlined, and `part="section"` a cut through the USB-C opening.
+
+To rebuild the 3MF after exporting the STLs, run `python3 tools/make_3mf.py` from the repo root.
 
 The board's dimension drawing is in Guition's data pack (mirrored in
 [wegi1/ESP32S3-JC8048W550C-I](https://github.com/wegi1/ESP32S3-JC8048W550C-I/tree/main/3-Structure_Diagram)).
