@@ -73,8 +73,9 @@ board (LVGL) --tap--> ws://your-mac:8765/ws --> Hammerspoon --> keystroke / app 
 
 ## Case
 
-A printable case and desk stand are in [`case/`](case/README.md): the glass sits flush in a thin rim, the back
-tapers in, every port has an opening, and an open-frame stand holds it at 55°. All three parts print without supports.
+**[Download and print it on MakerWorld](https://makerworld.com/en/models/3815185-khari-jc8048w550c-5-esp32-s3-case-w-desk-stand)**: a case and desk stand where the glass sits flush in a thin rim,
+the back tapers in, every port has an opening, and an open-frame stand holds it at 55°. All three parts print without
+supports. Assembly notes and the editable OpenSCAD source are in [`case/`](case/README.md).
 
 ![Case on its stand](docs/case/assembled.png)
 

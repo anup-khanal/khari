@@ -4,20 +4,21 @@ A 3D-printable case for the Guition JC8048W550C. The glass sits flush in a thin 
 board, then taper in to a smaller back, so the case looks slimmer than its 17.4 mm depth. A separate open-frame stand
 holds it at 55° on the desk.
 
+**[Download and print it on MakerWorld](https://makerworld.com/en/models/3815185-khari-jc8048w550c-5-esp32-s3-case-w-desk-stand)**: print-ready plates with settings for Bambu Lab printers.
+
 | On the stand | Back | Side |
 |---|---|---|
 | ![On the stand](../docs/case/assembled.png) | ![Back](../docs/case/assembled-back.png) | ![Side](../docs/case/side.png) |
 
 ## Parts
 
-| File | What it is | Size | Print it |
+| Part | What it is | Size | Print it |
 |---|---|---|---|
-| `stl/khari-front.stl` | Front shell: the rim around the glass, the ledge the board rests on, and an opening for every port | 139 × 88 × 12 mm | Face down |
-| `stl/khari-back.stl` | Tapered back with screw bosses, slanted vents, RST/BOOT pin holes and the खरी logo | 139 × 88 × 10 mm | Outer face down |
-| `stl/khari-stand.stl` | Open-frame stand; the case sits in it and lifts out | 90 × 63 × 40 mm | On its side, as exported |
+| Front shell | The rim around the glass, the ledge the board rests on, and an opening for every port | 139 × 88 × 12 mm | Face down |
+| Back | Tapered back with screw bosses, slanted vents, RST/BOOT pin holes and the खरी logo | 139 × 88 × 10 mm | Outer face down |
+| Stand | Open-frame stand; the case sits in it and lifts out | 90 × 63 × 40 mm | On its side |
 
-`khari-case.3mf` has all three on one 256 mm plate, already in print orientation. Open it in Bambu Studio or
-OrcaSlicer, or use the STLs to print one part at a time.
+Get the print files from [MakerWorld](https://makerworld.com/en/models/3815185-khari-jc8048w550c-5-esp32-s3-case-w-desk-stand).
 
 All three print without supports. PLA or PETG, 0.2 mm layers, 3 walls, 15% infill.
 
